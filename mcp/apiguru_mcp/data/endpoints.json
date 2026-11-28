@@ -2,7 +2,7 @@
   "$comment": "CANONICAL SOURCE OF TRUTH for the Apiguru Agent Kit. openapi.yaml and llms.txt are GENERATED from this file by generate.py - do not hand-edit those. Every field here was derived by reading the live blueprint code under docker-setup/backend/app/blueprints/; the `source` key on each endpoint names the file so drift can be re-checked.",
   "api": {
     "name": "Apiguru Amazon Data API",
-    "version": "1.1.70",
+    "version": "1.1.71",
     "base_url": "https://dash.apiguru.app/api/v1",
     "agent_base_url": "https://agent.apiguru.app/agent/v1",
     "mcp_url": "https://mcp.apiguru.app/mcp",
@@ -1389,6 +1389,220 @@
         }
       },
       "llms_hint": "`page`, `from_rating` / `to_rating`."
+    },
+    {
+      "name": "keyword_demand",
+      "source": "blueprints/demand_bp.py",
+      "path": "/v2/demand/keyword",
+      "method": "GET",
+      "summary": "Weekly shopper searches for a keyword, its trend and related keywords",
+      "description": "Use to see whether interest in a keyword is rising or falling week by week, how it splits across five stores, and which related searches go with it. Not for live search results (search) or a product's sales. A weekly snapshot of a cross-border search-interest proxy: what shoppers of one cross-border marketplace searched for on Amazon's US, UK, AE, IN and JP stores. A trend within that audience, not Amazon's own search volume and not live data.",
+      "bazaar_description": "Weekly shopper-search interest for an Amazon keyword: searches per week, trend over the last 4 weeks against the 8 before, split across the US, UK, UAE, India and Japan stores, and related keywords. A weekly cross-border search-interest panel, not Amazon's search volume.",
+      "price_model": "flat",
+      "price_usd": "0.05",
+      "price_unit": "answer",
+      "free_calls": false,
+      "not_found_charged": false,
+      "keyed_requests": 10,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "What shoppers type, e.g. 'advent calendar'. Case and extra spaces do not matter."
+          }
+        },
+        "required": [
+          "keyword"
+        ],
+        "additionalProperties": false
+      },
+      "output_example": {
+        "success": true,
+        "data": {
+          "keyword": "advent calendar",
+          "searches_total": 4210,
+          "first_seen_week": "2026-05-04",
+          "last_seen_week": "2026-11-16",
+          "trend": {
+            "searches_per_week_last_4": 117.8,
+            "searches_per_week_prior_8": 33.6,
+            "change": 3.5,
+            "direction": "rising"
+          },
+          "weekly": [
+            {
+              "week": "2026-11-16",
+              "searches": 131
+            }
+          ],
+          "store_split": {
+            "US": 0.42,
+            "UK": 0.18,
+            "AE": 0.21,
+            "IN": 0.12,
+            "JP": 0.07
+          },
+          "is_site_navigation": false,
+          "related": [
+            {
+              "keyword": "advent calendar 2026",
+              "searches": 310
+            }
+          ]
+        },
+        "snapshot": {
+          "source": "a cross-border search-interest proxy",
+          "stores": [
+            "US",
+            "UK",
+            "AE",
+            "IN",
+            "JP"
+          ],
+          "trend_as_of": "2026-11-16",
+          "built": "2026-11-23"
+        }
+      },
+      "notes": "Keywords need at least 5 searches to be tracked. Paid data with no free calls. Over x402 you pay $0.05 per answer; when the data holds nothing for the input the answer is a 404 and the payment is NOT settled, so a miss costs nothing. With an API key an answer costs 10 requests and a 404 costs 1. Every answer carries `snapshot`: the weeks it covers, `trend_as_of` (the last complete week; later weeks are partial) and when it was built. Updated weekly.",
+      "llms_hint": "`keyword`. Weekly data: a trend, not a volume."
+    },
+    {
+      "name": "rising_searches",
+      "source": "blueprints/demand_bp.py",
+      "path": "/v2/demand/trending",
+      "method": "GET",
+      "summary": "The keywords rising fastest among shoppers over the last four weeks",
+      "description": "Use to find what shoppers search for more and more right now: each keyword with its searches per week in the last 4 full weeks against the 8 before, and whether it is new. Not for one keyword's history (keyword_demand). A weekly snapshot of a cross-border search-interest proxy: what shoppers of one cross-border marketplace searched for on Amazon's US, UK, AE, IN and JP stores. A trend within that audience, not Amazon's own search volume and not live data.",
+      "bazaar_description": "The Amazon searches rising fastest among cross-border shoppers this month, each with searches per week now and before and the change, or marked new. Weekly panel data across the US, UK, UAE, India and Japan stores.",
+      "price_model": "flat",
+      "price_usd": "0.05",
+      "price_unit": "answer",
+      "free_calls": false,
+      "not_found_charged": false,
+      "keyed_requests": 10,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 25,
+            "description": "How many rising keywords to return, 1-100."
+          },
+          "new_only": {
+            "type": "boolean",
+            "default": false,
+            "description": "true returns only keywords that were barely searched before."
+          }
+        },
+        "additionalProperties": false
+      },
+      "output_example": {
+        "success": true,
+        "data": {
+          "keywords": [
+            {
+              "keyword": "gta 6",
+              "searches_per_week_last_4": 85.8,
+              "searches_per_week_prior_8": 28.6,
+              "change": 3.0,
+              "new": false
+            }
+          ],
+          "window": "last 4 full weeks against the 8 before them"
+        },
+        "snapshot": {
+          "source": "a cross-border search-interest proxy",
+          "stores": [
+            "US",
+            "UK",
+            "AE",
+            "IN",
+            "JP"
+          ],
+          "trend_as_of": "2026-11-16",
+          "built": "2026-11-23"
+        }
+      },
+      "notes": "No required parameters: calling it bare returns the top 25. Paid data with no free calls: $0.05 per answer over x402, 10 requests with an API key. A 503 (the weekly data being rebuilt) is not charged. Every answer carries `snapshot`: the weeks it covers, `trend_as_of` (the last complete week; later weeks are partial) and when it was built. Updated weekly.",
+      "llms_hint": "`limit` 1-100, `new_only`."
+    },
+    {
+      "name": "product_demand",
+      "source": "blueprints/demand_bp.py",
+      "path": "/v2/demand/product",
+      "method": "GET",
+      "summary": "Monthly shopper views of one product, per store",
+      "description": "Use to see how much attention one ASIN gets month by month in each of five stores. Not for the product's live page (product_details) or its sales. A weekly snapshot of a cross-border search-interest proxy: what shoppers of one cross-border marketplace searched for on Amazon's US, UK, AE, IN and JP stores. A trend within that audience, not Amazon's own search volume and not live data.",
+      "bazaar_description": "Monthly shopper views of one Amazon product across the US, UK, UAE, India and Japan stores, from a weekly cross-border shopping panel. Shows where and when a product draws attention.",
+      "price_model": "flat",
+      "price_usd": "0.05",
+      "price_unit": "answer",
+      "free_calls": false,
+      "not_found_charged": false,
+      "keyed_requests": 10,
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "asin": {
+            "type": "string",
+            "pattern": "^[A-Z0-9]{10}$",
+            "description": "Single Amazon ASIN, 10 uppercase alphanumeric characters."
+          },
+          "marketplace": {
+            "type": "string",
+            "enum": [
+              "US",
+              "UK",
+              "AE",
+              "IN",
+              "JP"
+            ],
+            "description": "One store; omit it for every store that has views."
+          }
+        },
+        "required": [
+          "asin"
+        ],
+        "additionalProperties": false
+      },
+      "output_example": {
+        "success": true,
+        "data": {
+          "asin": "B0DHCYHJW4",
+          "stores": [
+            {
+              "store": "AE",
+              "views_total": 96,
+              "monthly": [
+                {
+                  "month": "2026-10",
+                  "views": 41,
+                  "offer_checks": 6
+                }
+              ]
+            }
+          ]
+        },
+        "snapshot": {
+          "source": "a cross-border search-interest proxy",
+          "stores": [
+            "US",
+            "UK",
+            "AE",
+            "IN",
+            "JP"
+          ],
+          "trend_as_of": "2026-11-16",
+          "built": "2026-11-23"
+        }
+      },
+      "notes": "Products need at least 5 views to be tracked. Paid data with no free calls. Over x402 you pay $0.05 per answer; when the data holds nothing for the input the answer is a 404 and the payment is NOT settled, so a miss costs nothing. With an API key an answer costs 10 requests and a 404 costs 1. Every answer carries `snapshot`: the weeks it covers, `trend_as_of` (the last complete week; later weeks are partial) and when it was built. Updated weekly.",
+      "llms_hint": "`asin`, optional `marketplace` (US, UK, AE, IN, JP)."
     }
   ]
 }

@@ -31,7 +31,7 @@ uvx apiguru-mcp
 ```
 
 No Python or uv on the machine? `npx -y apiguru-mcp` (Node 18+) runs a stdio
-bridge to the hosted server with the same 15 tools; see `../npm/README.md`.
+bridge to the hosted server with the same 18 tools; see `../npm/README.md`.
 
 ### Claude Code
 
@@ -105,6 +105,9 @@ Streamable HTTP. Send `X-API-KEY` if you have one; omit it to go keyless.
 | `seller_profile_batch` | Seller profiles (≤10 IDs) | $0.0036/item |
 | `seller_products` | A seller's catalogue | $0.003 |
 | `seller_reviews` | Seller feedback | $0.003 |
+| `keyword_demand` | Weekly shopper searches for a keyword, trend, related keywords (weekly data, no free calls) | $0.05 per answer |
+| `rising_searches` | The keywords rising fastest among shoppers (weekly data, no free calls) | $0.05 per answer |
+| `product_demand` | Monthly shopper views of one ASIN per store (weekly data, no free calls) | $0.05 per answer |
 | `watch_product` | Watch a product's price or stock on the user's account; we check it on a schedule and notify them | free to create; each check billed to the account (1 request for price, 2 for stock) |
 | `list_watches` | The user's watches and what fired | **free** |
 | `delete_watch` | Delete a watch | **free** |

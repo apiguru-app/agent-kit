@@ -109,6 +109,9 @@ Choosing a tool:
                                       network request)
 - Watch price or stock over time   -> watch_product, list_watches,
   (the user's account; ask first)     delete_watch
+- Shopper search trends            -> keyword_demand, rising_searches,
+  (weekly data, not live; paid,       product_demand
+  no free calls)
 
 Rules that will save you money and failed calls:
 - Pass an ASIN (10 characters) or an Amazon product URL; lower case is

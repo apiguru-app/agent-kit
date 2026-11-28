@@ -2,8 +2,9 @@
 
 Live Amazon marketplace data across 20 countries, as MCP tools: product_details,
 product_details_batch, product_reviews, search, offers_stock, best_sellers,
-deals, seller_profile_batch, seller_products, seller_reviews, and the free
-list_capabilities. With the user's account: watch_product, list_watches and
+deals, seller_profile_batch, seller_products, seller_reviews, the paid weekly
+shopper-demand tools keyword_demand, rising_searches and product_demand (no free
+calls), and the free list_capabilities. With the user's account: watch_product, list_watches and
 delete_watch (alerts checked on a schedule, billed per check).
 
 Rules: ASINs are 10 uppercase alphanumerics; prefer the batch tools; product

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Apiguru Amazon Data API
-  version: 1.1.70
+  version: 1.1.71
   summary: 'Real-time structured Amazon marketplace data: product details, reviews, search, best-sellers,
     deals, seller profiles, and live offers/stock across 23 country marketplaces.'
   description: 'Real-time structured Amazon marketplace data: product details, reviews, search, best-sellers,
@@ -112,7 +112,7 @@ paths:
         description, feature bullets, variations and category.
 
 
-        **Price:** $0.003 per call
+        **Price:** $0.003 per call.
 
 
         **Notes:** 404 means the ASIN is absent from that marketplace and IS billed. 503 is a temporary
@@ -309,7 +309,7 @@ paths:
         keep a star window.
 
 
-        **Price:** $0.003 per call
+        **Price:** $0.003 per call.
 
 
         **Notes:** Same 404-billed / 503-not-billed semantics as product_details. No paging or sort: the
@@ -447,7 +447,7 @@ paths:
         marketplace.
 
 
-        **Price:** $0.003 per call
+        **Price:** $0.003 per call.
 
 
         **Notes:** Blank values and the literal string ''null'' are treated as unset. Invalid page, sort_by,
@@ -687,7 +687,7 @@ paths:
         it, and fetches all of them concurrently. Far cheaper and faster than N single calls.
 
 
-        **Price:** $0.0024 per item (max 20)
+        **Price:** $0.0024 per item (max 20).
 
 
         **Notes:** Billed per ASIN processed, including ones that come back not-found. More than 20 ASINs
@@ -793,7 +793,7 @@ paths:
         whole offer list comes by default; `page` returns it ten offers at a time.
 
 
-        **Price:** $0.0045 per item (max 10)
+        **Price:** $0.0045 per item (max 10).
 
 
         **Notes:** On an account, a call is billed per page of the offer list it delivers, plus the cart
@@ -979,7 +979,7 @@ paths:
         whole offer list comes by default; `page` returns it ten offers at a time.
 
 
-        **Price:** $0.0045 per item (max 10)
+        **Price:** $0.0045 per item (max 10).
 
 
         **Notes:** On an account, a call is billed per page of the offer list it delivers, plus the cart
@@ -1246,7 +1246,7 @@ paths:
         the page''s own title line.
 
 
-        **Price:** $0.003 per call
+        **Price:** $0.003 per call.
 
 
         **Notes:** No required parameters - calling it bare returns US appliances page 1. `category` accepts
@@ -1403,7 +1403,7 @@ paths:
         (what took effect) and next_offset (the next page, null when the feed ends).
 
 
-        **Price:** $0.003 per call
+        **Price:** $0.003 per call.
 
 
         **Notes:** Filters are by id: categories takes a department id or name, brands takes brand ids
@@ -1619,7 +1619,7 @@ paths:
         marketplace presence.
 
 
-        **Price:** $0.0036 per item (max 10)
+        **Price:** $0.0036 per item (max 10).
 
 
         **Notes:** Seller ID validation is all-or-nothing: one malformed id rejects the entire request
@@ -1736,7 +1736,7 @@ paths:
         and available_filters like search does.
 
 
-        **Price:** $0.003 per call
+        **Price:** $0.003 per call.
 
 
         **Notes:** A malformed seller_id is a free 400, as on seller_profile_batch. metadata.total_pages
@@ -1921,7 +1921,7 @@ paths:
         (product_reviews). Returns paginated seller feedback, optionally filtered to a star-rating window.
 
 
-        **Price:** $0.003 per call
+        **Price:** $0.003 per call.
 
 
         **Notes:** from_rating and to_rating are optional; omit both for unfiltered feedback. A page holds
@@ -2024,6 +2024,256 @@ paths:
       x-apiguru-price:
         model: flat
         priceUsd: '0.003'
+  /v2/demand/keyword:
+    get:
+      operationId: keyword_demand
+      summary: Weekly shopper searches for a keyword, its trend and related keywords
+      description: 'Use to see whether interest in a keyword is rising or falling week by week, how it
+        splits across five stores, and which related searches go with it. Not for live search results
+        (search) or a product''s sales. A weekly snapshot of a cross-border search-interest proxy: what
+        shoppers of one cross-border marketplace searched for on Amazon''s US, UK, AE, IN and JP stores.
+        A trend within that audience, not Amazon''s own search volume and not live data.
+
+
+        **Price:** $0.05 per answer. No free calls.
+
+
+        **Notes:** Keywords need at least 5 searches to be tracked. Paid data with no free calls. Over
+        x402 you pay $0.05 per answer; when the data holds nothing for the input the answer is a 404 and
+        the payment is NOT settled, so a miss costs nothing. With an API key an answer costs 10 requests
+        and a 404 costs 1. Every answer carries `snapshot`: the weeks it covers, `trend_as_of` (the last
+        complete week; later weeks are partial) and when it was built. Updated weekly.'
+      tags:
+      - Amazon Data
+      parameters:
+      - name: keyword
+        in: query
+        required: true
+        description: What shoppers type, e.g. 'advent calendar'. Case and extra spaces do not matter.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 120
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+              example:
+                success: true
+                data:
+                  keyword: advent calendar
+                  searches_total: 4210
+                  first_seen_week: '2026-05-04'
+                  last_seen_week: '2026-11-16'
+                  trend:
+                    searches_per_week_last_4: 117.8
+                    searches_per_week_prior_8: 33.6
+                    change: 3.5
+                    direction: rising
+                  weekly:
+                  - week: '2026-11-16'
+                    searches: 131
+                  store_split:
+                    US: 0.42
+                    UK: 0.18
+                    AE: 0.21
+                    IN: 0.12
+                    JP: 0.07
+                  is_site_navigation: false
+                  related:
+                  - keyword: advent calendar 2026
+                    searches: 310
+                snapshot:
+                  source: a cross-border search-interest proxy
+                  stores:
+                  - US
+                  - UK
+                  - AE
+                  - IN
+                  - JP
+                  trend_as_of: '2026-11-16'
+                  built: '2026-11-23'
+        '400': *id001
+        '401': *id002
+        '402': *id003
+        '403': *id004
+        '404': *id005
+        '413': *id006
+        '429': *id007
+        '500': *id008
+        '502': *id009
+        '503': *id010
+        '504': *id011
+        timeout: *id012
+      x-apiguru-price:
+        model: flat
+        priceUsd: '0.05'
+  /v2/demand/trending:
+    get:
+      operationId: rising_searches
+      summary: The keywords rising fastest among shoppers over the last four weeks
+      description: 'Use to find what shoppers search for more and more right now: each keyword with its
+        searches per week in the last 4 full weeks against the 8 before, and whether it is new. Not for
+        one keyword''s history (keyword_demand). A weekly snapshot of a cross-border search-interest proxy:
+        what shoppers of one cross-border marketplace searched for on Amazon''s US, UK, AE, IN and JP
+        stores. A trend within that audience, not Amazon''s own search volume and not live data.
+
+
+        **Price:** $0.05 per answer. No free calls.
+
+
+        **Notes:** No required parameters: calling it bare returns the top 25. Paid data with no free
+        calls: $0.05 per answer over x402, 10 requests with an API key. A 503 (the weekly data being rebuilt)
+        is not charged. Every answer carries `snapshot`: the weeks it covers, `trend_as_of` (the last
+        complete week; later weeks are partial) and when it was built. Updated weekly.'
+      tags:
+      - Amazon Data
+      parameters:
+      - name: limit
+        in: query
+        required: false
+        description: How many rising keywords to return, 1-100.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 25
+      - name: new_only
+        in: query
+        required: false
+        description: true returns only keywords that were barely searched before.
+        schema:
+          type: boolean
+          default: false
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+              example:
+                success: true
+                data:
+                  keywords:
+                  - keyword: gta 6
+                    searches_per_week_last_4: 85.8
+                    searches_per_week_prior_8: 28.6
+                    change: 3.0
+                    new: false
+                  window: last 4 full weeks against the 8 before them
+                snapshot:
+                  source: a cross-border search-interest proxy
+                  stores:
+                  - US
+                  - UK
+                  - AE
+                  - IN
+                  - JP
+                  trend_as_of: '2026-11-16'
+                  built: '2026-11-23'
+        '400': *id001
+        '401': *id002
+        '402': *id003
+        '403': *id004
+        '404': *id005
+        '413': *id006
+        '429': *id007
+        '500': *id008
+        '502': *id009
+        '503': *id010
+        '504': *id011
+        timeout: *id012
+      x-apiguru-price:
+        model: flat
+        priceUsd: '0.05'
+  /v2/demand/product:
+    get:
+      operationId: product_demand
+      summary: Monthly shopper views of one product, per store
+      description: 'Use to see how much attention one ASIN gets month by month in each of five stores.
+        Not for the product''s live page (product_details) or its sales. A weekly snapshot of a cross-border
+        search-interest proxy: what shoppers of one cross-border marketplace searched for on Amazon''s
+        US, UK, AE, IN and JP stores. A trend within that audience, not Amazon''s own search volume and
+        not live data.
+
+
+        **Price:** $0.05 per answer. No free calls.
+
+
+        **Notes:** Products need at least 5 views to be tracked. Paid data with no free calls. Over x402
+        you pay $0.05 per answer; when the data holds nothing for the input the answer is a 404 and the
+        payment is NOT settled, so a miss costs nothing. With an API key an answer costs 10 requests and
+        a 404 costs 1. Every answer carries `snapshot`: the weeks it covers, `trend_as_of` (the last complete
+        week; later weeks are partial) and when it was built. Updated weekly.'
+      tags:
+      - Amazon Data
+      parameters:
+      - name: asin
+        in: query
+        required: true
+        description: Single Amazon ASIN, 10 uppercase alphanumeric characters.
+        schema:
+          type: string
+          pattern: ^[A-Z0-9]{10}$
+      - name: marketplace
+        in: query
+        required: false
+        description: One store; omit it for every store that has views.
+        schema:
+          type: string
+          enum:
+          - US
+          - UK
+          - AE
+          - IN
+          - JP
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+              example:
+                success: true
+                data:
+                  asin: B0DHCYHJW4
+                  stores:
+                  - store: AE
+                    views_total: 96
+                    monthly:
+                    - month: 2026-10
+                      views: 41
+                      offer_checks: 6
+                snapshot:
+                  source: a cross-border search-interest proxy
+                  stores:
+                  - US
+                  - UK
+                  - AE
+                  - IN
+                  - JP
+                  trend_as_of: '2026-11-16'
+                  built: '2026-11-23'
+        '400': *id001
+        '401': *id002
+        '402': *id003
+        '403': *id004
+        '404': *id005
+        '413': *id006
+        '429': *id007
+        '500': *id008
+        '502': *id009
+        '503': *id010
+        '504': *id011
+        timeout: *id012
+      x-apiguru-price:
+        model: flat
+        priceUsd: '0.05'
 x-apiguru-geos:
   US: com
   CA: ca

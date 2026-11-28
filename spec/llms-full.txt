@@ -121,6 +121,9 @@ A key is 401 if it is wrong and 402 if the account is out of credit; neither is 
 - `/seller-profile`: 1 request per item in `seller_ids` (max 10).
 - `/v2/seller-products`: 1 request per call.
 - `/v2/seller-reviews`: 1 request per call.
+- `/v2/demand/keyword`: 10 requests per answer, 1 for a 404 (the data holds nothing for the input).
+- `/v2/demand/trending`: 10 requests per answer.
+- `/v2/demand/product`: 10 requests per answer, 1 for a 404 (the data holds nothing for the input).
 
 Every answer on a key says what it cost and what is left, in headers: `X-Billed-Requests` (this call), `X-Balance-USD`, `X-Request-Price-USD` (the plan's rate), `X-Requests-Affordable` (how many more requests the account can pay for) and, while they last, `X-Trial-Requests-Remaining` or `X-Included-Requests-Remaining`. A 404 is billed like an answer; 400s, 429s and 5xx are not. `/product` costs the same per ASIN on a key as `/v2/product-details`, and its record lacks best-seller ranks, category path and merchant id: for a catalogue that needs those, call `/v2/product-details` per ASIN. The key goes in the header only; `?api_key=` in a URL is refused with a free 400 `api_key_in_query`.
 
@@ -188,7 +191,7 @@ Use these to plan a job at zero cost before committing to a paid call:
 
 - [MCP server](https://mcp.apiguru.app/mcp): streamable HTTP, keyless; also installable locally (`uvx apiguru-mcp`). When the free calls run out, a tool returns an x402 PaymentRequired result; an x402-capable MCP client pays it in-band by resending the same call with the payment in `_meta["x402/payment"]`.
 - [MCP server, signed in](https://mcp.apiguru.app/account): OAuth 2.1 for claude.ai, Claude Desktop and ChatGPT connectors; bills your Apiguru account.
-- [OpenAPI spec](https://dash.apiguru.app/openapi.json): full machine-readable schema for all 10 endpoints.
+- [OpenAPI spec](https://dash.apiguru.app/openapi.json): full machine-readable schema for all 13 endpoints.
 - [Keyed REST API](https://dash.apiguru.app/api/v1): for existing customers, `X-API-KEY` header. It returns full answers and ignores `limit`, `compact` and `fields`; send the same key to https://agent.apiguru.app/agent/v1 for those.
 - [Docs](https://github.com/apiguru-app/agent-kit#readme): human documentation.
 
@@ -204,6 +207,9 @@ Use these to plan a job at zero cost before committing to a paid call:
 - **`GET /seller-profile`** — Seller profiles for up to 10 seller IDs. Required: `seller_ids`. Price: $0.0036 per item (max 10). Each row has `status`: ok, not_found (billed) or unavailable (retry it).
 - **`GET /v2/seller-products`** — Products listed by a seller. Required: `seller_id`. Price: $0.003 per call. Options: `query`, `page`, `sort_by`, `category_id`, `min_price`, `max_price`, `product_condition`, `brand`, `today_deals`, `deal_type`. `page` up to `metadata.reachable_pages`, `sort_by`, the search filters; `_links.next`; no single sort order lists a whole storefront (`coverage_note`).
 - **`GET /v2/seller-reviews`** — Feedback reviews for a seller. Required: `seller_id`. Price: $0.003 per call. Options: `page`, `from_rating`, `to_rating`. `page`, `from_rating` / `to_rating`.
+- **`GET /v2/demand/keyword`** — Weekly shopper searches for a keyword, its trend and related keywords. Required: `keyword`. Price: $0.05 per answer. No free calls. `keyword`. Weekly data: a trend, not a volume.
+- **`GET /v2/demand/trending`** — The keywords rising fastest among shoppers over the last four weeks. Required: none. Price: $0.05 per answer. No free calls. Options: `limit`, `new_only`. `limit` 1-100, `new_only`.
+- **`GET /v2/demand/product`** — Monthly shopper views of one product, per store. Required: `asin`. Price: $0.05 per answer. No free calls. Options: `marketplace`. `asin`, optional `marketplace` (US, UK, AE, IN, JP).
 
 Two answer shapes, for history's sake. The v2 endpoints answer `{success, data, request_id}`; `/stock`, `/product` and `/seller-profile` answer `{success, results, request_id, ...}` with one row per item, and on a key `billable_requests_count`. Both carry `_links`. Every answer that reached the data layer has the same id in the `X-Request-Id` header and the body's `request_id`: quote it when you report a problem.
 

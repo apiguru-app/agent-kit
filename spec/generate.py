@@ -34,7 +34,13 @@ def price_label(ep):
     """Human/agent-readable price for one endpoint."""
     if ep["price_model"] == "per_item":
         return f"${ep['unit_price_usd']} per item (max {ep['max_items']})"
-    return f"${ep['price_usd']} per call"
+    # `price_unit: answer` (the demand data): a not-found is not charged over x402.
+    return f"${ep['price_usd']} per {ep.get('price_unit', 'call')}"
+
+
+def free_note(ep):
+    """' No free calls.' for a paid-only endpoint (spec `free_calls: false`)."""
+    return " No free calls." if ep.get("free_calls") is False else ""
 
 
 def price_extension(ep):
@@ -100,7 +106,7 @@ def build_openapi(spec):
             "summary": ep["summary"],
             "description": (
                 f"{ep['description']}\n\n"
-                f"**Price:** {price_label(ep)}\n\n"
+                f"**Price:** {price_label(ep)}.{free_note(ep)}\n\n"
                 f"**Notes:** {ep.get('notes', '-')}"
             ),
             "tags": ["Amazon Data"],
@@ -230,6 +236,8 @@ def _example_urls(spec):
     }
     urls = []
     for ep in spec["endpoints"]:
+        if ep.get("free_calls") is False:
+            continue  # paid-only (the demand data): not a URL an agent can fetch for free
         required = ep["input_schema"].get("required", [])
         has_geo = "geo" in ep["input_schema"].get("properties", {})
         # One required parameter -> the path form, which is what we want an
@@ -309,7 +317,7 @@ def build_llms_txt(spec):
         # agent reading only this file could not learn that /stock returns a
         # stock number at all (2026-10-11).
         hint = f" {ep['llms_hint']}" if ep.get("llms_hint") else ""
-        lines.append(f"- `{ep['path']}` ({ep['name']}): {ep['summary']}. {price_label(ep)}.{hint}")
+        lines.append(f"- `{ep['path']}` ({ep['name']}): {ep['summary']}. {price_label(ep)}.{free_note(ep)}{hint}")
     lines += [
         "",
         "## Ways in",
@@ -385,6 +393,10 @@ def _keyed_cost_lines(endpoints):
     for ep in endpoints:
         if ep.get("count_param"):
             cost = f"1 request per item in `{ep['count_param']}` (max {ep['max_items']})"
+        elif ep.get("keyed_requests"):
+            cost = f"{ep['keyed_requests']} requests per answer"
+            if ep["input_schema"].get("required"):
+                cost += ", 1 for a 404 (the data holds nothing for the input)"
         else:
             cost = "1 request per call"
         if ep["name"] == "offers_stock":
@@ -753,7 +765,7 @@ def build_llms_full_txt(spec):
         hint = f" {ep['llms_hint']}" if ep.get("llms_hint") else ""
         lines.append(
             f"- **`GET {ep['path']}`** — {ep['summary']}. "
-            f"Required: {req}. Price: {price_label(ep)}.{options}{hint}"
+            f"Required: {req}. Price: {price_label(ep)}.{free_note(ep)}{options}{hint}"
         )
 
     lines += [

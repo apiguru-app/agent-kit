@@ -2,7 +2,7 @@
 
 Live Amazon marketplace data for AI agents as MCP tools: product details,
 reviews, keyword search, best-sellers, deals, live offers and stock, and seller
-profiles across 23 country marketplaces. 15 tools: ten data tools with prices and
+profiles across 23 country marketplaces, plus weekly shopper-demand data. 18 tools: thirteen data tools with prices and
 retry rules in their descriptions, a free catalogue tool, a free feedback tool and
 three tools that watch a product's price or stock on the user's account.
 
@@ -111,6 +111,9 @@ Avalanche). Either:
 | `seller_profile_batch` | Seller profiles (≤10 IDs) | $0.0036/item |
 | `seller_products` | A seller's catalogue | $0.003 |
 | `seller_reviews` | Seller feedback | $0.003 |
+| `keyword_demand` | Weekly shopper searches for a keyword, trend, related keywords (weekly data, no free calls) | $0.05 per answer |
+| `rising_searches` | The keywords rising fastest among shoppers (weekly data, no free calls) | $0.05 per answer |
+| `product_demand` | Monthly shopper views of one ASIN per store (weekly data, no free calls) | $0.05 per answer |
 | `watch_product` | Watch a product's price or stock on the user's account; we check it on a schedule and notify them | free to create; each check billed to the account (1 request for price, 2 for stock) |
 | `list_watches` | The user's watches and what fired | **free** |
 | `delete_watch` | Delete a watch | **free** |

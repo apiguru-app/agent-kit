@@ -37,6 +37,9 @@ No headers, no signup. Put the required value in the path (several agent fetcher
 - `/seller-profile` (seller_profile_batch): Seller profiles for up to 10 seller IDs. $0.0036 per item (max 10). Each row has `status`: ok, not_found (billed) or unavailable (retry it).
 - `/v2/seller-products` (seller_products): Products listed by a seller. $0.003 per call. `page` up to `metadata.reachable_pages`, `sort_by`, the search filters; `_links.next`; no single sort order lists a whole storefront (`coverage_note`).
 - `/v2/seller-reviews` (seller_reviews): Feedback reviews for a seller. $0.003 per call. `page`, `from_rating` / `to_rating`.
+- `/v2/demand/keyword` (keyword_demand): Weekly shopper searches for a keyword, its trend and related keywords. $0.05 per answer. No free calls. `keyword`. Weekly data: a trend, not a volume.
+- `/v2/demand/trending` (rising_searches): The keywords rising fastest among shoppers over the last four weeks. $0.05 per answer. No free calls. `limit` 1-100, `new_only`.
+- `/v2/demand/product` (product_demand): Monthly shopper views of one product, per store. $0.05 per answer. No free calls. `asin`, optional `marketplace` (US, UK, AE, IN, JP).
 
 ## Ways in
 

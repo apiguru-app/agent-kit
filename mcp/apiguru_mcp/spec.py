@@ -37,7 +37,7 @@ def endpoints() -> list[dict[str, Any]]:
 def price_label(ep: dict[str, Any]) -> str:
     if ep["price_model"] == "per_item":
         return f"${ep['unit_price_usd']} per item (max {ep['max_items']})"
-    return f"${ep['price_usd']} per call"
+    return f"${ep['price_usd']} per {ep.get('price_unit', 'call')}"
 
 
 def tool_description(ep: dict[str, Any]) -> str:

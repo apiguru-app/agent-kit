@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Apiguru Amazon Data API",
-    "version": "1.1.70",
+    "version": "1.1.71",
     "summary": "Real-time structured Amazon marketplace data: product details, reviews, search, best-sellers, deals, seller profiles, and live offers/stock across 23 country marketplaces.",
     "description": "Real-time structured Amazon marketplace data: product details, reviews, search, best-sellers, deals, seller profiles, and live offers/stock across 23 country marketplaces.\n\n## Two ways to call this API\n\n**Humans / existing customers** — send `X-API-KEY` against `https://dash.apiguru.app/api/v1`.\n\n**AI agents** — call `https://agent.apiguru.app/agent/v1` with no credentials at all. You get 3 free calls per 24h, then an HTTP 402 with a `PAYMENT-REQUIRED` challenge you settle in USDC (native USDC on each network; on Base 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913) on Base mainnet (eip155:8453); also Polygon (eip155:137), Arbitrum (eip155:42161) and Avalanche (eip155:43114). No account, no API key, no subscription.\n\nAn MCP server is available at `https://mcp.apiguru.app/mcp`.\n\n## Retry policy\n\nRetry 429, 500, 502, 503 and 504 with backoff -- none of them are billed -- unless the error body says `retryable: false`. A call on a key or a payment that got no answer (a client-side timeout or a dropped connection) may have completed and been billed: do not repeat it automatically; tell the user and retry only if they agree. Allow 60s before treating a slow call as lost. Never retry 400, 401, 402, 403, 404 or 413: the request itself is the problem and repeating it will not change the answer.\n",
     "contact": {
@@ -107,7 +107,7 @@
       "get": {
         "operationId": "product_details",
         "summary": "Full product detail for a single ASIN",
-        "description": "Use for one product's current listing. Not for several ASINs (product_details_batch), seller offers or stock (offers_stock), or review text (product_reviews). Fetches the complete product record for one ASIN on one marketplace: title, price, star rating, rating count, images, description, feature bullets, variations and category.\n\n**Price:** $0.003 per call\n\n**Notes:** 404 means the ASIN is absent from that marketplace and IS billed. 503 is a temporary failure on our side and is NOT billed - retry. Bullet points and specs are what Amazon shows for the listing; on multi-variant listings they can describe the product family rather than the exact variant. A null field means Amazon did not show it. Beside the price the record carries what the page shows there: `discount_percentage` (the saving against `product_original_price`, an integer), `product_price_per_unit` (\"$0.59/fluid ounce\"), `deal_badge` (\"Limited time deal\"), `coupon` and `promotion` in the page's own words, and `subscribe_and_save` -- `{price, price_per_unit, max_savings_price, max_savings_percentage}`, null when the listing has no such option. `return_policy` is the buy box's Returns line (\"FREE refund/replacement until Jan 31, 2027\"), and `buybox_winner.seller_url` is the seller's page. Three things a listing states are named at the top level: `whats_in_the_box` (the page's \"What's in the box\" list, an array of strings), `warranty` (\"1 year manufacturer\") and `ingredients` (the ingredient list as the page prints it); each is null when the listing states none. `product_information` still holds the same rows under the page's own labels. `product_photos` is this listing's whole gallery at full size, in the page's order (it used to hold one image, or thumbnails); other variants' images stay under `variation`. A page that comes back with no product on it is fetched again and, failing that, answered as the unbilled 503 -- never as an empty record. Keys of `product_information`, `tech_specs` and the other specification tables are trimmed: Amazon prints some rows twice, once with a trailing space (\"Package Dimensions \"), and the copies are merged under the clean name; when they differ the listing's own value wins (the second copy of \"ASIN\" on a variant often names the parent). `currency` is the symbol Amazon prints on the page ($, €, £, R$, AED); the ISO code is `price_snapshot.currency`. `is_best_seller` and `badges.best_seller` are true only for the listing's own \"#1 Best Seller\" badge. `ranks` and `category_path` are empty when Amazon's page for the listing shows no Best Sellers Rank rows or breadcrumb; a listing with the badge then gets one `ranks` entry read from the badge (rank 1 in the category the badge names), marked `source: best_seller_badge`.",
+        "description": "Use for one product's current listing. Not for several ASINs (product_details_batch), seller offers or stock (offers_stock), or review text (product_reviews). Fetches the complete product record for one ASIN on one marketplace: title, price, star rating, rating count, images, description, feature bullets, variations and category.\n\n**Price:** $0.003 per call.\n\n**Notes:** 404 means the ASIN is absent from that marketplace and IS billed. 503 is a temporary failure on our side and is NOT billed - retry. Bullet points and specs are what Amazon shows for the listing; on multi-variant listings they can describe the product family rather than the exact variant. A null field means Amazon did not show it. Beside the price the record carries what the page shows there: `discount_percentage` (the saving against `product_original_price`, an integer), `product_price_per_unit` (\"$0.59/fluid ounce\"), `deal_badge` (\"Limited time deal\"), `coupon` and `promotion` in the page's own words, and `subscribe_and_save` -- `{price, price_per_unit, max_savings_price, max_savings_percentage}`, null when the listing has no such option. `return_policy` is the buy box's Returns line (\"FREE refund/replacement until Jan 31, 2027\"), and `buybox_winner.seller_url` is the seller's page. Three things a listing states are named at the top level: `whats_in_the_box` (the page's \"What's in the box\" list, an array of strings), `warranty` (\"1 year manufacturer\") and `ingredients` (the ingredient list as the page prints it); each is null when the listing states none. `product_information` still holds the same rows under the page's own labels. `product_photos` is this listing's whole gallery at full size, in the page's order (it used to hold one image, or thumbnails); other variants' images stay under `variation`. A page that comes back with no product on it is fetched again and, failing that, answered as the unbilled 503 -- never as an empty record. Keys of `product_information`, `tech_specs` and the other specification tables are trimmed: Amazon prints some rows twice, once with a trailing space (\"Package Dimensions \"), and the copies are merged under the clean name; when they differ the listing's own value wins (the second copy of \"ASIN\" on a variant often names the parent). `currency` is the symbol Amazon prints on the page ($, €, £, R$, AED); the ISO code is `price_snapshot.currency`. `is_best_seller` and `badges.best_seller` are true only for the listing's own \"#1 Best Seller\" badge. `ranks` and `category_path` are empty when Amazon's page for the listing shows no Best Sellers Rank rows or breadcrumb; a listing with the badge then gets one `ranks` entry read from the badge (rank 1 in the category the badge names), marked `source: best_seller_badge`.",
         "tags": [
           "Amazon Data"
         ],
@@ -319,7 +319,7 @@
       "get": {
         "operationId": "product_reviews",
         "summary": "Customer reviews for a single ASIN",
-        "description": "Use for what customers say about one product. Not for its full review history (Amazon serves full and star-filtered review lists only to signed-in accounts) or for seller feedback (seller_reviews). Returns the overall rating, rating count, review_histogram (percent of all ratings per star), Amazon's 'customers say' AI summary where that marketplace shows one, and the reviews on the product page (typically up to 8 from this marketplace and 5 from other countries; none on amazon.com at present, where Amazon shows review text only to signed-in visitors), each with rating, review_date, review_country, from_this_marketplace, verified flag and helpful_votes; from_rating/to_rating keep a star window.\n\n**Price:** $0.003 per call\n\n**Notes:** Same 404-billed / 503-not-billed semantics as product_details. No paging or sort: the reviews are those on the product page; review_coverage says how many and from where. from_rating/to_rating filter them. review_histogram (here and on product_details) gives the share of every rating. customers_say is null where Amazon shows no summary (several marketplaces never do); customers_say_note then says so. Where Amazon shows review text on the product page only to signed-in visitors (amazon.com at present), `product_reviews` is empty and `review_coverage.note` says so; the rating, rating count, review_histogram and customers_say are returned as usual.",
+        "description": "Use for what customers say about one product. Not for its full review history (Amazon serves full and star-filtered review lists only to signed-in accounts) or for seller feedback (seller_reviews). Returns the overall rating, rating count, review_histogram (percent of all ratings per star), Amazon's 'customers say' AI summary where that marketplace shows one, and the reviews on the product page (typically up to 8 from this marketplace and 5 from other countries; none on amazon.com at present, where Amazon shows review text only to signed-in visitors), each with rating, review_date, review_country, from_this_marketplace, verified flag and helpful_votes; from_rating/to_rating keep a star window.\n\n**Price:** $0.003 per call.\n\n**Notes:** Same 404-billed / 503-not-billed semantics as product_details. No paging or sort: the reviews are those on the product page; review_coverage says how many and from where. from_rating/to_rating filter them. review_histogram (here and on product_details) gives the share of every rating. customers_say is null where Amazon shows no summary (several marketplaces never do); customers_say_note then says so. Where Amazon shows review text on the product page only to signed-in visitors (amazon.com at present), `product_reviews` is empty and `review_coverage.note` says so; the rating, rating count, review_histogram and customers_say are returned as usual.",
         "tags": [
           "Amazon Data"
         ],
@@ -576,7 +576,7 @@
       "get": {
         "operationId": "search",
         "summary": "Search Amazon products by keyword",
-        "description": "Use to find products by keyword and filters. Rows are result snippets; for the authoritative record of one ASIN call product_details. Search Amazon products by keyword. Filters: page, sort_by, category_id (browse node), min_price / max_price (decimals), product_condition (NEW / USED / RENEWED), brand, seller_id, today_deals and deal_type (coupons, all_discounts, buy_more_save_more). Every answer carries filters_applied, filters_ignored (with the reason) and available_filters for that marketplace.\n\n**Price:** $0.003 per call\n\n**Notes:** Blank values and the literal string 'null' are treated as unset. Invalid page, sort_by, price, product_condition or deal_type is a free 400 naming the parameter and the allowed values. Condition and deal refinements are per marketplace; a marketplace that lacks one gets the unfiltered feed plus an entry under filters_ignored, never a silent empty page. `product_num_ratings` is an integer; `offers_count` is the \"N offers\" count a result card shows, an integer, and null when the card shows none (most cards; it used to default to 1; \"21+ used & new offers\" reads 21); `product_minimum_offer_price` is the price on the card's \"More Buying Choices\" line -- the lowest among the listing's other offers, new or used -- a decimal string, null when the card shows no such line; under product_condition=USED the answer carries `price_note`, which says which price is which, and offers_stock with the USED_* conditions returns the used offers themselves; `product_brand` is the brand line Amazon prints above some titles (fashion and many branded listings) and null on cards without one -- product_details has `brand_name` for every ASIN; `product_star_rating`, `product_price` and `product_original_price` are decimal strings; a null field means Amazon did not show it. `is_prime` is true when the result carries a Prime badge or its delivery line offers Prime delivery. `metadata.reachable_pages` says how far `page` can go: Amazon serves at most 7 pages of a query even when `metadata.total_pages` counts more (then `pagination_note` says how to split the query). `metadata.next_page` is the page to ask for next (null on the last one) and `_links.next` its link; each row's `position` is its place on this page, from 1, sponsored rows counted as Amazon lists them; a page past the end is a free 400 `page_out_of_range`. A full page is up to 48 results and about 54 KB; the tool returns the first 10 as light rows by default and the answer carries `_truncated`, `_omitted_fields`, `_projection` and `_notes`. filters_applied echoes the effective sort_by (RELEVANCE when none was sent). A BEST_SELLERS ordering is Amazon's query-scoped popularity, not a category rank: a row's `badges` / `is_best_seller` are what the result card showed for this query, and an ASIN that is #1 in its subcategory can carry no badge here while product_details reports best_seller=true with the rank. For a rank claim, use product_details or best_sellers. An empty `products` list is served as success only when Amazon itself reports 0 results (metadata.total is 0 and `hint` says so). Anything else that is not a usable result is an unbilled, retryable 503 with code upstream_unavailable.",
+        "description": "Use to find products by keyword and filters. Rows are result snippets; for the authoritative record of one ASIN call product_details. Search Amazon products by keyword. Filters: page, sort_by, category_id (browse node), min_price / max_price (decimals), product_condition (NEW / USED / RENEWED), brand, seller_id, today_deals and deal_type (coupons, all_discounts, buy_more_save_more). Every answer carries filters_applied, filters_ignored (with the reason) and available_filters for that marketplace.\n\n**Price:** $0.003 per call.\n\n**Notes:** Blank values and the literal string 'null' are treated as unset. Invalid page, sort_by, price, product_condition or deal_type is a free 400 naming the parameter and the allowed values. Condition and deal refinements are per marketplace; a marketplace that lacks one gets the unfiltered feed plus an entry under filters_ignored, never a silent empty page. `product_num_ratings` is an integer; `offers_count` is the \"N offers\" count a result card shows, an integer, and null when the card shows none (most cards; it used to default to 1; \"21+ used & new offers\" reads 21); `product_minimum_offer_price` is the price on the card's \"More Buying Choices\" line -- the lowest among the listing's other offers, new or used -- a decimal string, null when the card shows no such line; under product_condition=USED the answer carries `price_note`, which says which price is which, and offers_stock with the USED_* conditions returns the used offers themselves; `product_brand` is the brand line Amazon prints above some titles (fashion and many branded listings) and null on cards without one -- product_details has `brand_name` for every ASIN; `product_star_rating`, `product_price` and `product_original_price` are decimal strings; a null field means Amazon did not show it. `is_prime` is true when the result carries a Prime badge or its delivery line offers Prime delivery. `metadata.reachable_pages` says how far `page` can go: Amazon serves at most 7 pages of a query even when `metadata.total_pages` counts more (then `pagination_note` says how to split the query). `metadata.next_page` is the page to ask for next (null on the last one) and `_links.next` its link; each row's `position` is its place on this page, from 1, sponsored rows counted as Amazon lists them; a page past the end is a free 400 `page_out_of_range`. A full page is up to 48 results and about 54 KB; the tool returns the first 10 as light rows by default and the answer carries `_truncated`, `_omitted_fields`, `_projection` and `_notes`. filters_applied echoes the effective sort_by (RELEVANCE when none was sent). A BEST_SELLERS ordering is Amazon's query-scoped popularity, not a category rank: a row's `badges` / `is_best_seller` are what the result card showed for this query, and an ASIN that is #1 in its subcategory can carry no badge here while product_details reports best_seller=true with the rank. For a rank claim, use product_details or best_sellers. An empty `products` list is served as success only when Amazon itself reports 0 results (metadata.total is 0 and `hint` says so). Anything else that is not a usable result is an unbilled, retryable 503 with code upstream_unavailable.",
         "tags": [
           "Amazon Data"
         ],
@@ -942,7 +942,7 @@
       "get": {
         "operationId": "product_details_batch",
         "summary": "Product detail for up to 20 ASINs in one call",
-        "description": "Use to enrich a list of ASINs in one call; compare the ASINs in `results` with the ones you sent. Batch variant of product_details. Accepts a comma-separated ASIN list, deduplicates it, and fetches all of them concurrently. Far cheaper and faster than N single calls.\n\n**Price:** $0.0024 per item (max 20)\n\n**Notes:** Billed per ASIN processed, including ones that come back not-found. More than 20 ASINs returns 413. Bullet points and specs are what Amazon shows for the listing; on multi-variant listings they can describe the product family rather than the exact variant. A null field means Amazon did not show it. ASINs Amazon has no record for on that marketplace are listed in not_returned (billed, like a not-found product_details call; retrying will not help). The batch record comes from Amazon's app, not the product page: price, rating, availability, images, bullets and variants, but no best-seller ranks, no best-seller badge, no category path and no merchant (seller) id (`is_best_seller` is false here whatever the product, because the source carries no badge, and is left out of the compact row). For those call product_details per ASIN. On an API key both cost one request per ASIN, so the batch saves calls and time, not money; keyless (x402) it is also cheaper per item. Compact rows carry brand, weight {raw, unit, value} and dimension {length, width, height, unit, raw} in product_details' shape, read from the row's product_attributes (package dimensions first); outside amazon.com Amazon's app prints centimetres under an inches label, so there dimension.unit is cm while raw keeps Amazon's text. Prices are decimal strings as each source prints them (\"179.0\" here, \"179.00\" on product_details): compare them as numbers.",
+        "description": "Use to enrich a list of ASINs in one call; compare the ASINs in `results` with the ones you sent. Batch variant of product_details. Accepts a comma-separated ASIN list, deduplicates it, and fetches all of them concurrently. Far cheaper and faster than N single calls.\n\n**Price:** $0.0024 per item (max 20).\n\n**Notes:** Billed per ASIN processed, including ones that come back not-found. More than 20 ASINs returns 413. Bullet points and specs are what Amazon shows for the listing; on multi-variant listings they can describe the product family rather than the exact variant. A null field means Amazon did not show it. ASINs Amazon has no record for on that marketplace are listed in not_returned (billed, like a not-found product_details call; retrying will not help). The batch record comes from Amazon's app, not the product page: price, rating, availability, images, bullets and variants, but no best-seller ranks, no best-seller badge, no category path and no merchant (seller) id (`is_best_seller` is false here whatever the product, because the source carries no badge, and is left out of the compact row). For those call product_details per ASIN. On an API key both cost one request per ASIN, so the batch saves calls and time, not money; keyless (x402) it is also cheaper per item. Compact rows carry brand, weight {raw, unit, value} and dimension {length, width, height, unit, raw} in product_details' shape, read from the row's product_attributes (package dimensions first); outside amazon.com Amazon's app prints centimetres under an inches label, so there dimension.unit is cm while raw keeps Amazon's text. Prices are decimal strings as each source prints them (\"179.0\" here, \"179.00\" on product_details): compare them as numbers.",
         "tags": [
           "Amazon Data"
         ],
@@ -1152,7 +1152,7 @@
       "get": {
         "operationId": "offers_stock",
         "summary": "Live offers and inventory for up to 10 ASINs",
-        "description": "Use to compare sellers' current offers and see who holds the buy box, and, with check_inventory, how many units a buyer can add to the cart now. The stock number is not a sales estimate. Not for the listing's own details (product_details). Returns the current offer list per ASIN (seller, price, condition, buy-box winner) and, optionally, the actual purchasable stock quantity. The whole offer list comes by default; `page` returns it ten offers at a time.\n\n**Price:** $0.0045 per item (max 10)\n\n**Notes:** On an account, a call is billed per page of the offer list it delivers, plus the cart checks of check_inventory. Amazon lists ten offers a page, so an ASIN with up to ten offers is one request and each further page of its list is one more (a listing with 35 offers: 4). `page` (1, 2, ...) returns that page alone for one request per ASIN -- page 1 is the buy-box offer and the first ten of the list -- and each row then carries `page` and `total_pages`. A page past the end is answered like a not-found item: code `page_out_of_range`, billed, with `total_pages` and `offers_total` in the row; `total_pages` on any page says how far to go, so there is no need to ask. Without `page` the whole list comes, up to 10 pages (100 offers and the buy-box offer); a longer list says so in `coverage_note`, and `page=11` onward reaches the rest. `offers_total` is Amazon's own count of the offers under the condition filter, not the number returned; when fewer are returned, `coverage_note` says why (a page that could not be read this time, the 10-page limit, or offers that cannot be added to a cart). A condition filter covers the buy-box offer too: it is in the answer only when its own condition was asked for. offers_count=winner returns only the offer flagged is_buybox_winner (offers_total keeps the full count); it used to scope only the inventory check and return every offer. /scrape is a legacy alias for the same handler. When Amazon will not return the offer list for an ASIN, the result carries source=product_page: the featured (buy-box) offer read from the product page, offers_on_amazon (how many offers Amazon says exist) and a note; other sellers' offers and stock are then not included. With check_inventory, a cart check that cannot read a quantity is retried once on another session; one that still fails says so on the offer, inventory_response {\"error\": \"cart check failed\", \"code\": \"cart_check_failed\", \"retryable\": true}, is not billed, and never reads as a quantity of 0. An offer whose price Amazon shows only in the cart (\"Add to cart to see product details\") has `price` null and `price_hidden` true; it used to read as price 0. Each offer carries `ships_from` (the \"Ships from\" name: Amazon for FBA, else the seller), `delivery_message` (the offer's own delivery promise, e.g. \"FREE delivery Friday, October 16 on orders shipped by Amazon over $35\") and `delivery_message_secondary` (the \"Or fastest delivery ...\" line), null when the offer shows none. `delivery` is the same value as `ships_from`, kept for existing integrations; it never held delivery information. A row for an ASIN that could not be answered carries `error`, `code`, `http_status`, `billed`, `retryable` and `next_step`, like a top-level error: `upstream_unavailable` (not billed, retry that ASIN), `no_offers` (\"No offers found\": the offer list holds no offer that can be bought as is -- customizable listings have none; billed like a 404) or `asin_redirected` (Amazon answers the ASIN with another listing's offers; billed like a 404). On agent.apiguru.app the answer also carries `success` and `_links` (self, and `details_url` per row); `billable_requests_count` is there on your own key only. Each offer carries `merchant_id` and `sold_by_amazon`. Amazon lists its own offers (Amazon.com, Amazon Resale and their local names) without a seller link, so on those rows `seller_id` repeats the seller's name; `merchant_id` is the id to use: the linked seller's id, or for Amazon's own offers the merchant id the product page states (null when it states none). `sold_by_amazon` is true for Amazon's own offers, false for a linked seller and null when the row does not say. Amazon itself has no seller profile to look up.",
+        "description": "Use to compare sellers' current offers and see who holds the buy box, and, with check_inventory, how many units a buyer can add to the cart now. The stock number is not a sales estimate. Not for the listing's own details (product_details). Returns the current offer list per ASIN (seller, price, condition, buy-box winner) and, optionally, the actual purchasable stock quantity. The whole offer list comes by default; `page` returns it ten offers at a time.\n\n**Price:** $0.0045 per item (max 10).\n\n**Notes:** On an account, a call is billed per page of the offer list it delivers, plus the cart checks of check_inventory. Amazon lists ten offers a page, so an ASIN with up to ten offers is one request and each further page of its list is one more (a listing with 35 offers: 4). `page` (1, 2, ...) returns that page alone for one request per ASIN -- page 1 is the buy-box offer and the first ten of the list -- and each row then carries `page` and `total_pages`. A page past the end is answered like a not-found item: code `page_out_of_range`, billed, with `total_pages` and `offers_total` in the row; `total_pages` on any page says how far to go, so there is no need to ask. Without `page` the whole list comes, up to 10 pages (100 offers and the buy-box offer); a longer list says so in `coverage_note`, and `page=11` onward reaches the rest. `offers_total` is Amazon's own count of the offers under the condition filter, not the number returned; when fewer are returned, `coverage_note` says why (a page that could not be read this time, the 10-page limit, or offers that cannot be added to a cart). A condition filter covers the buy-box offer too: it is in the answer only when its own condition was asked for. offers_count=winner returns only the offer flagged is_buybox_winner (offers_total keeps the full count); it used to scope only the inventory check and return every offer. /scrape is a legacy alias for the same handler. When Amazon will not return the offer list for an ASIN, the result carries source=product_page: the featured (buy-box) offer read from the product page, offers_on_amazon (how many offers Amazon says exist) and a note; other sellers' offers and stock are then not included. With check_inventory, a cart check that cannot read a quantity is retried once on another session; one that still fails says so on the offer, inventory_response {\"error\": \"cart check failed\", \"code\": \"cart_check_failed\", \"retryable\": true}, is not billed, and never reads as a quantity of 0. An offer whose price Amazon shows only in the cart (\"Add to cart to see product details\") has `price` null and `price_hidden` true; it used to read as price 0. Each offer carries `ships_from` (the \"Ships from\" name: Amazon for FBA, else the seller), `delivery_message` (the offer's own delivery promise, e.g. \"FREE delivery Friday, October 16 on orders shipped by Amazon over $35\") and `delivery_message_secondary` (the \"Or fastest delivery ...\" line), null when the offer shows none. `delivery` is the same value as `ships_from`, kept for existing integrations; it never held delivery information. A row for an ASIN that could not be answered carries `error`, `code`, `http_status`, `billed`, `retryable` and `next_step`, like a top-level error: `upstream_unavailable` (not billed, retry that ASIN), `no_offers` (\"No offers found\": the offer list holds no offer that can be bought as is -- customizable listings have none; billed like a 404) or `asin_redirected` (Amazon answers the ASIN with another listing's offers; billed like a 404). On agent.apiguru.app the answer also carries `success` and `_links` (self, and `details_url` per row); `billable_requests_count` is there on your own key only. Each offer carries `merchant_id` and `sold_by_amazon`. Amazon lists its own offers (Amazon.com, Amazon Resale and their local names) without a seller link, so on those rows `seller_id` repeats the seller's name; `merchant_id` is the id to use: the linked seller's id, or for Amazon's own offers the merchant id the product page states (null when it states none). `sold_by_amazon` is true for Amazon's own offers, false for a linked seller and null when the row does not say. Amazon itself has no seller profile to look up.",
         "tags": [
           "Amazon Data"
         ],
@@ -1424,7 +1424,7 @@
       "get": {
         "operationId": "offers_stock_alias",
         "summary": "Live offers and inventory for up to 10 ASINs (legacy alias of /stock)",
-        "description": "Use to compare sellers' current offers and see who holds the buy box, and, with check_inventory, how many units a buyer can add to the cart now. The stock number is not a sales estimate. Not for the listing's own details (product_details). Returns the current offer list per ASIN (seller, price, condition, buy-box winner) and, optionally, the actual purchasable stock quantity. The whole offer list comes by default; `page` returns it ten offers at a time.\n\n**Price:** $0.0045 per item (max 10)\n\n**Notes:** On an account, a call is billed per page of the offer list it delivers, plus the cart checks of check_inventory. Amazon lists ten offers a page, so an ASIN with up to ten offers is one request and each further page of its list is one more (a listing with 35 offers: 4). `page` (1, 2, ...) returns that page alone for one request per ASIN -- page 1 is the buy-box offer and the first ten of the list -- and each row then carries `page` and `total_pages`. A page past the end is answered like a not-found item: code `page_out_of_range`, billed, with `total_pages` and `offers_total` in the row; `total_pages` on any page says how far to go, so there is no need to ask. Without `page` the whole list comes, up to 10 pages (100 offers and the buy-box offer); a longer list says so in `coverage_note`, and `page=11` onward reaches the rest. `offers_total` is Amazon's own count of the offers under the condition filter, not the number returned; when fewer are returned, `coverage_note` says why (a page that could not be read this time, the 10-page limit, or offers that cannot be added to a cart). A condition filter covers the buy-box offer too: it is in the answer only when its own condition was asked for. offers_count=winner returns only the offer flagged is_buybox_winner (offers_total keeps the full count); it used to scope only the inventory check and return every offer. /scrape is a legacy alias for the same handler. When Amazon will not return the offer list for an ASIN, the result carries source=product_page: the featured (buy-box) offer read from the product page, offers_on_amazon (how many offers Amazon says exist) and a note; other sellers' offers and stock are then not included. With check_inventory, a cart check that cannot read a quantity is retried once on another session; one that still fails says so on the offer, inventory_response {\"error\": \"cart check failed\", \"code\": \"cart_check_failed\", \"retryable\": true}, is not billed, and never reads as a quantity of 0. An offer whose price Amazon shows only in the cart (\"Add to cart to see product details\") has `price` null and `price_hidden` true; it used to read as price 0. Each offer carries `ships_from` (the \"Ships from\" name: Amazon for FBA, else the seller), `delivery_message` (the offer's own delivery promise, e.g. \"FREE delivery Friday, October 16 on orders shipped by Amazon over $35\") and `delivery_message_secondary` (the \"Or fastest delivery ...\" line), null when the offer shows none. `delivery` is the same value as `ships_from`, kept for existing integrations; it never held delivery information. A row for an ASIN that could not be answered carries `error`, `code`, `http_status`, `billed`, `retryable` and `next_step`, like a top-level error: `upstream_unavailable` (not billed, retry that ASIN), `no_offers` (\"No offers found\": the offer list holds no offer that can be bought as is -- customizable listings have none; billed like a 404) or `asin_redirected` (Amazon answers the ASIN with another listing's offers; billed like a 404). On agent.apiguru.app the answer also carries `success` and `_links` (self, and `details_url` per row); `billable_requests_count` is there on your own key only. Each offer carries `merchant_id` and `sold_by_amazon`. Amazon lists its own offers (Amazon.com, Amazon Resale and their local names) without a seller link, so on those rows `seller_id` repeats the seller's name; `merchant_id` is the id to use: the linked seller's id, or for Amazon's own offers the merchant id the product page states (null when it states none). `sold_by_amazon` is true for Amazon's own offers, false for a linked seller and null when the row does not say. Amazon itself has no seller profile to look up.",
+        "description": "Use to compare sellers' current offers and see who holds the buy box, and, with check_inventory, how many units a buyer can add to the cart now. The stock number is not a sales estimate. Not for the listing's own details (product_details). Returns the current offer list per ASIN (seller, price, condition, buy-box winner) and, optionally, the actual purchasable stock quantity. The whole offer list comes by default; `page` returns it ten offers at a time.\n\n**Price:** $0.0045 per item (max 10).\n\n**Notes:** On an account, a call is billed per page of the offer list it delivers, plus the cart checks of check_inventory. Amazon lists ten offers a page, so an ASIN with up to ten offers is one request and each further page of its list is one more (a listing with 35 offers: 4). `page` (1, 2, ...) returns that page alone for one request per ASIN -- page 1 is the buy-box offer and the first ten of the list -- and each row then carries `page` and `total_pages`. A page past the end is answered like a not-found item: code `page_out_of_range`, billed, with `total_pages` and `offers_total` in the row; `total_pages` on any page says how far to go, so there is no need to ask. Without `page` the whole list comes, up to 10 pages (100 offers and the buy-box offer); a longer list says so in `coverage_note`, and `page=11` onward reaches the rest. `offers_total` is Amazon's own count of the offers under the condition filter, not the number returned; when fewer are returned, `coverage_note` says why (a page that could not be read this time, the 10-page limit, or offers that cannot be added to a cart). A condition filter covers the buy-box offer too: it is in the answer only when its own condition was asked for. offers_count=winner returns only the offer flagged is_buybox_winner (offers_total keeps the full count); it used to scope only the inventory check and return every offer. /scrape is a legacy alias for the same handler. When Amazon will not return the offer list for an ASIN, the result carries source=product_page: the featured (buy-box) offer read from the product page, offers_on_amazon (how many offers Amazon says exist) and a note; other sellers' offers and stock are then not included. With check_inventory, a cart check that cannot read a quantity is retried once on another session; one that still fails says so on the offer, inventory_response {\"error\": \"cart check failed\", \"code\": \"cart_check_failed\", \"retryable\": true}, is not billed, and never reads as a quantity of 0. An offer whose price Amazon shows only in the cart (\"Add to cart to see product details\") has `price` null and `price_hidden` true; it used to read as price 0. Each offer carries `ships_from` (the \"Ships from\" name: Amazon for FBA, else the seller), `delivery_message` (the offer's own delivery promise, e.g. \"FREE delivery Friday, October 16 on orders shipped by Amazon over $35\") and `delivery_message_secondary` (the \"Or fastest delivery ...\" line), null when the offer shows none. `delivery` is the same value as `ships_from`, kept for existing integrations; it never held delivery information. A row for an ASIN that could not be answered carries `error`, `code`, `http_status`, `billed`, `retryable` and `next_step`, like a top-level error: `upstream_unavailable` (not billed, retry that ASIN), `no_offers` (\"No offers found\": the offer list holds no offer that can be bought as is -- customizable listings have none; billed like a 404) or `asin_redirected` (Amazon answers the ASIN with another listing's offers; billed like a 404). On agent.apiguru.app the answer also carries `success` and `_links` (self, and `details_url` per row); `billable_requests_count` is there on your own key only. Each offer carries `merchant_id` and `sold_by_amazon`. Amazon lists its own offers (Amazon.com, Amazon Resale and their local names) without a seller link, so on those rows `seller_id` repeats the seller's name; `merchant_id` is the id to use: the linked seller's id, or for Amazon's own offers the merchant id the product page states (null when it states none). `sold_by_amazon` is true for Amazon's own offers, false for a linked seller and null when the row does not say. Amazon itself has no seller profile to look up.",
         "tags": [
           "Amazon Data"
         ],
@@ -1697,7 +1697,7 @@
       "get": {
         "operationId": "best_sellers",
         "summary": "Best-seller rankings for a category",
-        "description": "Use for what sells best in a department right now. The rank is Amazon's, not a sales figure. Best-seller rankings for a department of one marketplace, 50 per page. Every answer carries the department it resolved to and how (category_resolution: by slug, name or a fragment of a name, with a hint when a fragment such as 'shoes' landed on the whole 'Clothing, Shoes & Jewelry' department, or 'subcategory' when a word such as 'camera' named a subcategory), available_categories (that marketplace's departments with slugs; MCP: with compact=false) and available_subcategories (the children of the node shown, with the ids subcategory_code takes). On amazon.com subcategory_code also takes any browse node id at any depth, or a name resolved under the department (\"women's shoes\", \"mules & clogs\"); category.subcategory_path gives the node's full path and category.heading the page's own title line.\n\n**Price:** $0.003 per call\n\n**Notes:** No required parameters - calling it bare returns US appliances page 1. `category` accepts a slug, a display name, one of the older US department names, or a unique fragment; category_resolution.via says which, and a fragment match adds a hint naming the subcategories that carry the word, with ids. On amazon.com the whole browse tree is known: subcategory_code takes any node id or a name at any depth, subcategory_name and subcategory_path are filled without a fetch, and available_subcategories lists the node's real children (empty on a leaf). Other marketplaces name only what their navigation showed. page is capped at 5 (a 400 beyond, not a 500). `rank` is the position within the requested list on this page. Rows are the same for every marketplace; only the department vocabulary differs, and the answer carries it.",
+        "description": "Use for what sells best in a department right now. The rank is Amazon's, not a sales figure. Best-seller rankings for a department of one marketplace, 50 per page. Every answer carries the department it resolved to and how (category_resolution: by slug, name or a fragment of a name, with a hint when a fragment such as 'shoes' landed on the whole 'Clothing, Shoes & Jewelry' department, or 'subcategory' when a word such as 'camera' named a subcategory), available_categories (that marketplace's departments with slugs; MCP: with compact=false) and available_subcategories (the children of the node shown, with the ids subcategory_code takes). On amazon.com subcategory_code also takes any browse node id at any depth, or a name resolved under the department (\"women's shoes\", \"mules & clogs\"); category.subcategory_path gives the node's full path and category.heading the page's own title line.\n\n**Price:** $0.003 per call.\n\n**Notes:** No required parameters - calling it bare returns US appliances page 1. `category` accepts a slug, a display name, one of the older US department names, or a unique fragment; category_resolution.via says which, and a fragment match adds a hint naming the subcategories that carry the word, with ids. On amazon.com the whole browse tree is known: subcategory_code takes any node id or a name at any depth, subcategory_name and subcategory_path are filled without a fetch, and available_subcategories lists the node's real children (empty on a leaf). Other marketplaces name only what their navigation showed. page is capped at 5 (a 400 beyond, not a 500). `rank` is the position within the requested list on this page. Rows are the same for every marketplace; only the department vocabulary differs, and the answer carries it.",
         "tags": [
           "Amazon Data"
         ],
@@ -1968,7 +1968,7 @@
       "get": {
         "operationId": "deals",
         "summary": "Current Amazon deals with filters",
-        "description": "Use for items currently promoted in Amazon's deals feed. Not for one product's price (product_details); for a brand by name use search with brand= and today_deals=true. Returns the current Amazon deals feed: ASIN, title, deal price, list price, discount, deal badge, start/end time and product links. Filter by department (categories), brand id (brands), rating cut-off, price bounds, minimum discount and Prime program. Every answer carries available_filters (the category and brand ids this marketplace accepts, with names), filters_applied / filters_ignored (what took effect) and next_offset (the next page, null when the feed ends).\n\n**Price:** $0.003 per call\n\n**Notes:** Filters are by id: categories takes a department id or name, brands takes brand ids only; available_filters in every answer lists both with names, and filters_applied / filters_ignored report what Amazon honoured. A page is 30 rows; page with offset=next_offset (null when exhausted); total_count caps at 500. min_price, max_price, min_discount and max_discount are applied to the rows after retrieval, scanning up to 3 feed pages per call, so a page can hold fewer than 30 rows and total_count does not reflect them. An empty answer carries a hint saying why. Deal prices expire: check deal_ends_at. The older price_range and discount_range parameters are still accepted, as buckets (1-5 = under 25 / 25-50 / 50-100 / 100-200 / 200 and up; 1-4 = 10 / 25 / 50 / 70 percent off or more) or as bands such as 25-50 and 70+. `discount_percentage` is Amazon's display string (\"18%\") and `discount_absolute` a decimal string; on product_details `discount_percentage` is a number.",
+        "description": "Use for items currently promoted in Amazon's deals feed. Not for one product's price (product_details); for a brand by name use search with brand= and today_deals=true. Returns the current Amazon deals feed: ASIN, title, deal price, list price, discount, deal badge, start/end time and product links. Filter by department (categories), brand id (brands), rating cut-off, price bounds, minimum discount and Prime program. Every answer carries available_filters (the category and brand ids this marketplace accepts, with names), filters_applied / filters_ignored (what took effect) and next_offset (the next page, null when the feed ends).\n\n**Price:** $0.003 per call.\n\n**Notes:** Filters are by id: categories takes a department id or name, brands takes brand ids only; available_filters in every answer lists both with names, and filters_applied / filters_ignored report what Amazon honoured. A page is 30 rows; page with offset=next_offset (null when exhausted); total_count caps at 500. min_price, max_price, min_discount and max_discount are applied to the rows after retrieval, scanning up to 3 feed pages per call, so a page can hold fewer than 30 rows and total_count does not reflect them. An empty answer carries a hint saying why. Deal prices expire: check deal_ends_at. The older price_range and discount_range parameters are still accepted, as buckets (1-5 = under 25 / 25-50 / 50-100 / 100-200 / 200 and up; 1-4 = 10 / 25 / 50 / 70 percent off or more) or as bands such as 25-50 and 70+. `discount_percentage` is Amazon's display string (\"18%\") and `discount_absolute` a decimal string; on product_details `discount_percentage` is a number.",
         "tags": [
           "Amazon Data"
         ],
@@ -2325,7 +2325,7 @@
       "get": {
         "operationId": "seller_profile_batch",
         "summary": "Seller profiles for up to 10 seller IDs",
-        "description": "Use to vet sellers: name, rating and feedback counts as Amazon displays them. Returns the storefront profile for each seller id: business name, rating, feedback counts, address and marketplace presence.\n\n**Price:** $0.0036 per item (max 10)\n\n**Notes:** Seller ID validation is all-or-nothing: one malformed id rejects the entire request with 400. Every row in results is an object with `status`: `ok` (the profile), `not_found` (Amazon has no page for that id on this marketplace; billed, like a 404) or `unavailable` (could not be retrieved right now; NOT billed on the keyed path, `retryable: true`). A row is never null. billable_requests_count counts ok + not_found rows; on the pay-per-call rail the per-item quote is settled up front, so retry `unavailable` ids in a separate call rather than expecting a partial refund. On agent.apiguru.app the answer also carries `success` and `_links.self`; `billable_requests_count` is there on your own key only. Amazon itself has no seller profile: the merchant id of an offer sold by Amazon (offers_stock marks those `sold_by_amazon`) answers `not_found`, billed like any other.",
+        "description": "Use to vet sellers: name, rating and feedback counts as Amazon displays them. Returns the storefront profile for each seller id: business name, rating, feedback counts, address and marketplace presence.\n\n**Price:** $0.0036 per item (max 10).\n\n**Notes:** Seller ID validation is all-or-nothing: one malformed id rejects the entire request with 400. Every row in results is an object with `status`: `ok` (the profile), `not_found` (Amazon has no page for that id on this marketplace; billed, like a 404) or `unavailable` (could not be retrieved right now; NOT billed on the keyed path, `retryable: true`). A row is never null. billable_requests_count counts ok + not_found rows; on the pay-per-call rail the per-item quote is settled up front, so retry `unavailable` ids in a separate call rather than expecting a partial refund. On agent.apiguru.app the answer also carries `success` and `_links.self`; `billable_requests_count` is there on your own key only. Amazon itself has no seller profile: the merchant id of an offer sold by Amazon (offers_stock marks those `sold_by_amazon`) answers `not_found`, billed like any other.",
         "tags": [
           "Amazon Data"
         ],
@@ -2557,7 +2557,7 @@
       "get": {
         "operationId": "seller_products",
         "summary": "Products listed by a seller",
-        "description": "Use to list one seller's storefront. Products listed by a seller: a storefront search. Takes the same filters as search -- query, page, sort_by, category_id, min_price / max_price, product_condition, brand, today_deals, deal_type -- and answers with filters_applied, filters_ignored and available_filters like search does.\n\n**Price:** $0.003 per call\n\n**Notes:** A malformed seller_id is a free 400, as on seller_profile_batch. metadata.total_pages counts every page of the result (48 rows a page), but Amazon serves at most 7 pages of one query: metadata.reachable_pages is how far page can go, and when it is less, pagination_note says how to see the rest (min_price/max_price bands or category_id). _links.next is the next page while there is one; a page past the end is a free 400 page_out_of_range. Invalid sort_by, price, product_condition or deal_type is a free 400 that lists the allowed values. No single sort order lists a whole storefront: Amazon's relevance order (the default) can count far fewer products than the store holds and repeats products across pages, and other orders include products it leaves out (measured on one store: relevance 321, NEWEST 1,898; on another, relevance and NEWEST shared 90 of 161 products). Page 1 of a storefront without `query` carries `coverage_note` with the recipe: page through sort_by=RELEVANCE and sort_by=NEWEST, split a store larger than 336 products into min_price/max_price bands, dedupe by asin. An empty storefront carries `note`: Amazon reports 0 products for a seller with no listings on that marketplace and for an id that is not a seller alike, so check it with seller_profile_batch (`_links.seller_profile`). Rows have the search row shape: `offers_count` is null unless the card shows a count, and `product_brand` is null on most storefront cards (Amazon prints no brand line there; product_details has `brand_name`). Rows carry `position` (their place on this page, from 1) and metadata carries `next_page`, as on search.",
+        "description": "Use to list one seller's storefront. Products listed by a seller: a storefront search. Takes the same filters as search -- query, page, sort_by, category_id, min_price / max_price, product_condition, brand, today_deals, deal_type -- and answers with filters_applied, filters_ignored and available_filters like search does.\n\n**Price:** $0.003 per call.\n\n**Notes:** A malformed seller_id is a free 400, as on seller_profile_batch. metadata.total_pages counts every page of the result (48 rows a page), but Amazon serves at most 7 pages of one query: metadata.reachable_pages is how far page can go, and when it is less, pagination_note says how to see the rest (min_price/max_price bands or category_id). _links.next is the next page while there is one; a page past the end is a free 400 page_out_of_range. Invalid sort_by, price, product_condition or deal_type is a free 400 that lists the allowed values. No single sort order lists a whole storefront: Amazon's relevance order (the default) can count far fewer products than the store holds and repeats products across pages, and other orders include products it leaves out (measured on one store: relevance 321, NEWEST 1,898; on another, relevance and NEWEST shared 90 of 161 products). Page 1 of a storefront without `query` carries `coverage_note` with the recipe: page through sort_by=RELEVANCE and sort_by=NEWEST, split a store larger than 336 products into min_price/max_price bands, dedupe by asin. An empty storefront carries `note`: Amazon reports 0 products for a seller with no listings on that marketplace and for an id that is not a seller alike, so check it with seller_profile_batch (`_links.seller_profile`). Rows have the search row shape: `offers_count` is null unless the card shows a count, and `product_brand` is null on most storefront cards (Amazon prints no brand line there; product_details has `brand_name`). Rows carry `position` (their place on this page, from 1) and metadata carries `next_page`, as on search.",
         "tags": [
           "Amazon Data"
         ],
@@ -2872,7 +2872,7 @@
       "get": {
         "operationId": "seller_reviews",
         "summary": "Feedback reviews for a seller",
-        "description": "Use for a seller's customer feedback (service, shipping). Not for product reviews (product_reviews). Returns paginated seller feedback, optionally filtered to a star-rating window.\n\n**Price:** $0.003 per call\n\n**Notes:** from_rating and to_rating are optional; omit both for unfiltered feedback. A page holds 5 reviews and the answer carries current_page and has_next_page; Amazon exposes no total, so page until has_next_page is false (up to page 100). Each review has `rater`, `rating`, `review_text`, `review_date` and, where the seller answered, `response_text`. `has_feedback` is Amazon's own flag for whether the seller has any feedback entry: a seller can have rating counts in the profile and none, and page 1 then carries a `note` saying so.",
+        "description": "Use for a seller's customer feedback (service, shipping). Not for product reviews (product_reviews). Returns paginated seller feedback, optionally filtered to a star-rating window.\n\n**Price:** $0.003 per call.\n\n**Notes:** from_rating and to_rating are optional; omit both for unfiltered feedback. A page holds 5 reviews and the answer carries current_page and has_next_page; Amazon exposes no total, so page until has_next_page is false (up to page 100). Each review has `rater`, `rating`, `review_text`, `review_date` and, where the seller answered, `response_text`. `has_feedback` is Amazon's own flag for whether the seller has any feedback entry: a seller can have rating counts in the profile and none, and page 1 then carries a `note` saying so.",
         "tags": [
           "Amazon Data"
         ],
@@ -3098,6 +3098,614 @@
         "x-apiguru-price": {
           "model": "flat",
           "priceUsd": "0.003"
+        }
+      }
+    },
+    "/v2/demand/keyword": {
+      "get": {
+        "operationId": "keyword_demand",
+        "summary": "Weekly shopper searches for a keyword, its trend and related keywords",
+        "description": "Use to see whether interest in a keyword is rising or falling week by week, how it splits across five stores, and which related searches go with it. Not for live search results (search) or a product's sales. A weekly snapshot of a cross-border search-interest proxy: what shoppers of one cross-border marketplace searched for on Amazon's US, UK, AE, IN and JP stores. A trend within that audience, not Amazon's own search volume and not live data.\n\n**Price:** $0.05 per answer. No free calls.\n\n**Notes:** Keywords need at least 5 searches to be tracked. Paid data with no free calls. Over x402 you pay $0.05 per answer; when the data holds nothing for the input the answer is a 404 and the payment is NOT settled, so a miss costs nothing. With an API key an answer costs 10 requests and a 404 costs 1. Every answer carries `snapshot`: the weeks it covers, `trend_as_of` (the last complete week; later weeks are partial) and when it was built. Updated weekly.",
+        "tags": [
+          "Amazon Data"
+        ],
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": true,
+            "description": "What shoppers type, e.g. 'advent calendar'. Case and extra spaces do not matter.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "keyword": "advent calendar",
+                    "searches_total": 4210,
+                    "first_seen_week": "2026-05-04",
+                    "last_seen_week": "2026-11-16",
+                    "trend": {
+                      "searches_per_week_last_4": 117.8,
+                      "searches_per_week_prior_8": 33.6,
+                      "change": 3.5,
+                      "direction": "rising"
+                    },
+                    "weekly": [
+                      {
+                        "week": "2026-11-16",
+                        "searches": 131
+                      }
+                    ],
+                    "store_split": {
+                      "US": 0.42,
+                      "UK": 0.18,
+                      "AE": 0.21,
+                      "IN": 0.12,
+                      "JP": 0.07
+                    },
+                    "is_site_navigation": false,
+                    "related": [
+                      {
+                        "keyword": "advent calendar 2026",
+                        "searches": 310
+                      }
+                    ]
+                  },
+                  "snapshot": {
+                    "source": "a cross-border search-interest proxy",
+                    "stores": [
+                      "US",
+                      "UK",
+                      "AE",
+                      "IN",
+                      "JP"
+                    ],
+                    "trend_as_of": "2026-11-16",
+                    "built": "2026-11-23"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input (bad ASIN format, unknown geo, missing required param), or a page past the last one Amazon serves for a list (`code: page_out_of_range`, with `reachable_pages`). On agent.apiguru.app an `api_key` in the URL is refused the same way (`code: api_key_in_query`): send it as the X-API-KEY header. NOT billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key on the keyed path.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required. On the agent path this carries a PAYMENT-REQUIRED challenge (over MCP: an x402 PaymentRequired tool result, payable in-band via _meta[\"x402/payment\"]). On the keyed path it means the account balance is exhausted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account disabled, or no active subscription plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The ASIN genuinely does not exist on that marketplace. BILLED - the lookup was performed and the bad input was the caller's. Retrying will not help; try a different geo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too many items in a batch request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Per-second rate limit exceeded for the plan (`code: rate_limited`, `Retry-After: 1`). NOT billed. Back off and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error. NOT billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad gateway. NOT billed. Same class as 503: retry with backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporary failure on our side (`code: upstream_unavailable`). NOT billed. Safe and correct to retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Gateway timeout: no answer within 55 s, so agent.apiguru.app stopped the request before it was billed (`code: deadline_exceeded`). NOT billed. Retry once; a batch with fewer items answers sooner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "timeout": {
+            "description": "No response before your own client's deadline, or the connection dropped before the answer arrived. A keyless call without a payment is never billed. On an API key, or with an x402 payment attached, the request may still have completed, and is then billed like any answered call: do not repeat it automatically, ask the user. Some marketplaces answer more slowly than others; allow 60s rather than retrying early (agent.apiguru.app answers a 504 itself at 55 s).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-apiguru-price": {
+          "model": "flat",
+          "priceUsd": "0.05"
+        }
+      }
+    },
+    "/v2/demand/trending": {
+      "get": {
+        "operationId": "rising_searches",
+        "summary": "The keywords rising fastest among shoppers over the last four weeks",
+        "description": "Use to find what shoppers search for more and more right now: each keyword with its searches per week in the last 4 full weeks against the 8 before, and whether it is new. Not for one keyword's history (keyword_demand). A weekly snapshot of a cross-border search-interest proxy: what shoppers of one cross-border marketplace searched for on Amazon's US, UK, AE, IN and JP stores. A trend within that audience, not Amazon's own search volume and not live data.\n\n**Price:** $0.05 per answer. No free calls.\n\n**Notes:** No required parameters: calling it bare returns the top 25. Paid data with no free calls: $0.05 per answer over x402, 10 requests with an API key. A 503 (the weekly data being rebuilt) is not charged. Every answer carries `snapshot`: the weeks it covers, `trend_as_of` (the last complete week; later weeks are partial) and when it was built. Updated weekly.",
+        "tags": [
+          "Amazon Data"
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "description": "How many rising keywords to return, 1-100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "new_only",
+            "in": "query",
+            "required": false,
+            "description": "true returns only keywords that were barely searched before.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "keywords": [
+                      {
+                        "keyword": "gta 6",
+                        "searches_per_week_last_4": 85.8,
+                        "searches_per_week_prior_8": 28.6,
+                        "change": 3.0,
+                        "new": false
+                      }
+                    ],
+                    "window": "last 4 full weeks against the 8 before them"
+                  },
+                  "snapshot": {
+                    "source": "a cross-border search-interest proxy",
+                    "stores": [
+                      "US",
+                      "UK",
+                      "AE",
+                      "IN",
+                      "JP"
+                    ],
+                    "trend_as_of": "2026-11-16",
+                    "built": "2026-11-23"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input (bad ASIN format, unknown geo, missing required param), or a page past the last one Amazon serves for a list (`code: page_out_of_range`, with `reachable_pages`). On agent.apiguru.app an `api_key` in the URL is refused the same way (`code: api_key_in_query`): send it as the X-API-KEY header. NOT billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key on the keyed path.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required. On the agent path this carries a PAYMENT-REQUIRED challenge (over MCP: an x402 PaymentRequired tool result, payable in-band via _meta[\"x402/payment\"]). On the keyed path it means the account balance is exhausted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account disabled, or no active subscription plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The ASIN genuinely does not exist on that marketplace. BILLED - the lookup was performed and the bad input was the caller's. Retrying will not help; try a different geo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too many items in a batch request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Per-second rate limit exceeded for the plan (`code: rate_limited`, `Retry-After: 1`). NOT billed. Back off and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error. NOT billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad gateway. NOT billed. Same class as 503: retry with backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporary failure on our side (`code: upstream_unavailable`). NOT billed. Safe and correct to retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Gateway timeout: no answer within 55 s, so agent.apiguru.app stopped the request before it was billed (`code: deadline_exceeded`). NOT billed. Retry once; a batch with fewer items answers sooner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "timeout": {
+            "description": "No response before your own client's deadline, or the connection dropped before the answer arrived. A keyless call without a payment is never billed. On an API key, or with an x402 payment attached, the request may still have completed, and is then billed like any answered call: do not repeat it automatically, ask the user. Some marketplaces answer more slowly than others; allow 60s rather than retrying early (agent.apiguru.app answers a 504 itself at 55 s).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-apiguru-price": {
+          "model": "flat",
+          "priceUsd": "0.05"
+        }
+      }
+    },
+    "/v2/demand/product": {
+      "get": {
+        "operationId": "product_demand",
+        "summary": "Monthly shopper views of one product, per store",
+        "description": "Use to see how much attention one ASIN gets month by month in each of five stores. Not for the product's live page (product_details) or its sales. A weekly snapshot of a cross-border search-interest proxy: what shoppers of one cross-border marketplace searched for on Amazon's US, UK, AE, IN and JP stores. A trend within that audience, not Amazon's own search volume and not live data.\n\n**Price:** $0.05 per answer. No free calls.\n\n**Notes:** Products need at least 5 views to be tracked. Paid data with no free calls. Over x402 you pay $0.05 per answer; when the data holds nothing for the input the answer is a 404 and the payment is NOT settled, so a miss costs nothing. With an API key an answer costs 10 requests and a 404 costs 1. Every answer carries `snapshot`: the weeks it covers, `trend_as_of` (the last complete week; later weeks are partial) and when it was built. Updated weekly.",
+        "tags": [
+          "Amazon Data"
+        ],
+        "parameters": [
+          {
+            "name": "asin",
+            "in": "query",
+            "required": true,
+            "description": "Single Amazon ASIN, 10 uppercase alphanumeric characters.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{10}$"
+            }
+          },
+          {
+            "name": "marketplace",
+            "in": "query",
+            "required": false,
+            "description": "One store; omit it for every store that has views.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "US",
+                "UK",
+                "AE",
+                "IN",
+                "JP"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "asin": "B0DHCYHJW4",
+                    "stores": [
+                      {
+                        "store": "AE",
+                        "views_total": 96,
+                        "monthly": [
+                          {
+                            "month": "2026-10",
+                            "views": 41,
+                            "offer_checks": 6
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "snapshot": {
+                    "source": "a cross-border search-interest proxy",
+                    "stores": [
+                      "US",
+                      "UK",
+                      "AE",
+                      "IN",
+                      "JP"
+                    ],
+                    "trend_as_of": "2026-11-16",
+                    "built": "2026-11-23"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input (bad ASIN format, unknown geo, missing required param), or a page past the last one Amazon serves for a list (`code: page_out_of_range`, with `reachable_pages`). On agent.apiguru.app an `api_key` in the URL is refused the same way (`code: api_key_in_query`): send it as the X-API-KEY header. NOT billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key on the keyed path.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required. On the agent path this carries a PAYMENT-REQUIRED challenge (over MCP: an x402 PaymentRequired tool result, payable in-band via _meta[\"x402/payment\"]). On the keyed path it means the account balance is exhausted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account disabled, or no active subscription plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The ASIN genuinely does not exist on that marketplace. BILLED - the lookup was performed and the bad input was the caller's. Retrying will not help; try a different geo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too many items in a batch request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Per-second rate limit exceeded for the plan (`code: rate_limited`, `Retry-After: 1`). NOT billed. Back off and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error. NOT billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad gateway. NOT billed. Same class as 503: retry with backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporary failure on our side (`code: upstream_unavailable`). NOT billed. Safe and correct to retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Gateway timeout: no answer within 55 s, so agent.apiguru.app stopped the request before it was billed (`code: deadline_exceeded`). NOT billed. Retry once; a batch with fewer items answers sooner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "timeout": {
+            "description": "No response before your own client's deadline, or the connection dropped before the answer arrived. A keyless call without a payment is never billed. On an API key, or with an x402 payment attached, the request may still have completed, and is then billed like any answered call: do not repeat it automatically, ask the user. Some marketplaces answer more slowly than others; allow 60s rather than retrying early (agent.apiguru.app answers a 504 itself at 55 s).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-apiguru-price": {
+          "model": "flat",
+          "priceUsd": "0.05"
         }
       }
     }
