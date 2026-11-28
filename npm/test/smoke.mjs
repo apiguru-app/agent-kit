@@ -25,7 +25,10 @@ try {
   check("initialize handshake", !!info, `${info?.name} ${info?.version}`);
 
   const { tools } = await client.listTools();
-  check("12 tools listed", tools.length === 12, String(tools.length));
+  // At least the twelve data and free tools. The hosted server's catalogue grows
+  // with releases, and CI runs this before the new release is deployed there, so
+  // an exact count failed 1.1.71 (the server answered 15, the test wanted 12).
+  check("at least 12 tools listed", tools.length >= 12, String(tools.length));
   const names = new Set(tools.map((t) => t.name));
   check("list_capabilities present", names.has("list_capabilities"));
   check("product_details present", names.has("product_details"));
