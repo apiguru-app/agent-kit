@@ -704,6 +704,55 @@ async def _fetch(
     return Fetched(payload, receipt)
 
 
+# --- watches (the account's alerts) ----------------------------------------
+
+MONITORING_PATH = "/api/monitoring/v1"
+WATCH_SIGNUP_URL = f"{DASH}/register?utm_source=agent&utm_campaign=mcp-watch"
+
+
+def monitoring_url() -> str:
+    """The dashboard's alerts API (it lives in the dashboard, not under /api/v1)."""
+    override = os.environ.get("APIGURU_MONITORING_URL")
+    return (override or f"{DASH}{MONITORING_PATH}").rstrip("/")
+
+
+async def monitoring_call(method: str, path: str, *, json_body: Any = None,
+                          params: dict[str, Any] | None = None) -> Any:
+    """One call to the alerts API with the caller's key. Free: a watch is
+    billed per check, on the account, not per change."""
+    api_key = await resolve_api_key()
+    if not api_key:
+        raise ApiguruError(
+            "Watching a product needs an Apiguru account: the checks run on the account and are billed to it.",
+            http_status=401, billed=False, retryable=False, code="needs_account",
+            next_step=(f"Ask the user to connect {OAUTH_URL} and sign in, or to sign up at {WATCH_SIGNUP_URL} "
+                       "and give you their API key (X-API-KEY)."),
+        )
+    headers = {"User-Agent": USER_AGENT, "Accept": "application/json", "X-API-KEY": api_key}
+    async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=10.0), transport=transport,
+                                 follow_redirects=False) as client:
+        try:
+            response = await client.request(method, monitoring_url() + path, json=json_body,
+                                            params=params, headers=headers)
+        except httpx.HTTPError as exc:
+            raise ApiguruError(
+                f"Could not reach the alerts API{exception_text(exc, 'alerts') or '.'}",
+                billed=False, retryable=True, next_step="Retry in a minute.",
+            ) from exc
+    try:
+        body: Any = response.json()
+    except ValueError:
+        body = {"raw": response.text[:300]}
+    if response.status_code >= 400:
+        detail = body if isinstance(body, dict) else {}
+        raise ApiguruError(
+            str(detail.get("error") or f"The alerts API returned HTTP {response.status_code}."),
+            http_status=response.status_code, billed=False, retryable=bool(detail.get("retryable")),
+            next_step=detail.get("next_step") or None, code=detail.get("code"),
+        )
+    return body
+
+
 # --- feedback --------------------------------------------------------------
 
 GITHUB_ISSUES = "https://github.com/apiguru-app/agent-kit/issues"

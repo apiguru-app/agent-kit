@@ -334,6 +334,13 @@ def build_llms_txt(spec):
         "the API key from their dashboard; monthly plans from $25 for 10,000 requests "
         "(https://dash.apiguru.app/pricing) cost less per request than paying per call. A recipe for "
         "watching a storefront is in the full guide.",
+        # Owner 2026-11-28: monitoring is the lead offer; the checks run on our side.
+        "- **Tell the user when a price or stock changes**: create a watch on their account and we check it "
+        "on a schedule (every minute to once a day) and email them, or call their webhook, when it fires. "
+        "MCP: `watch_product`, `list_watches`, `delete_watch`. HTTP: "
+        "`POST https://dash.apiguru.app/api/monitoring/v1/alerts` with `X-API-KEY` and "
+        "`{\"asin\", \"alert_type\", \"threshold\", \"check_interval_s\"}`. Creating one is free; each check "
+        "is billed to the account (1 request for price, 2 for stock). Ask the user first.",
         f"- **Machine-readable**: OpenAPI {api['openapi_url']}; prices and schemas, free: `{root}/.well-known/x402`.",
         "",
         # Kept here, not only in the full guide: skill and MCP catalogues
@@ -784,6 +791,28 @@ def build_llms_full_txt(spec):
         "",
         "A seller with seven pages costs seven requests a run, so ten sellers once a day is about 2,100 "
         "requests a month. Answers are fetched live: once a day is enough for a storefront.",
+        "",
+        "## Recipe: tell the user when a price or stock changes",
+        "",
+        "Instead of a job of your own that polls, create a watch on the user's account: we run the checks on "
+        "a schedule and notify the user. Ask the user first; the checks are billed to their account.",
+        "",
+        "1. With their key (`X-API-KEY`), `POST https://dash.apiguru.app/api/monitoring/v1/alerts` with JSON "
+        "`{\"asin\": \"B09DJLW458\", \"geo\": \"US\", \"alert_type\": \"price_below\", \"threshold\": 249, "
+        "\"check_interval_s\": 21600}`. Types: `price_below`, `price_above`, `price_change`, `in_stock`, "
+        "`out_of_stock`, `stock_below` (threshold = units; `stock_scope` `winner` or `all`). Intervals: 60, "
+        "300, 900, 1800, 3600, 10800, 21600, 43200, 86400 seconds. Over MCP the same is `watch_product`.",
+        "2. Each check is billed like the matching call: a price or availability alert 1 request, a stock "
+        "alert 2, every seller's stock about one per seller plus one per ten sellers. Automatic checks stop "
+        "for the day at the account's daily limit ($1 unless the user changes it: `PUT .../settings` "
+        "`{\"daily_cap_usd\": 5}`).",
+        "3. When an alert fires the user gets an email. For your own code, set a webhook: `PUT "
+        ".../settings` `{\"webhook_url\": \"https://...\"}` answers with a signing secret once; every delivery "
+        "carries `X-Apiguru-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, \"<t>.\" + body)>`. "
+        "`POST .../webhook/test` sends a test.",
+        "4. `GET .../alerts` lists the watches with their last price, stock and check time; `GET .../events` "
+        "what fired; `DELETE .../alerts/<id>` stops one. `GET https://dash.apiguru.app/api/monitoring/v1` "
+        "describes it all, free and without a key.",
         "",
         "## Reading list results without drowning in them",
         "",

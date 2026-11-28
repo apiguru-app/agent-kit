@@ -2,8 +2,9 @@
 
 Live Amazon marketplace data for AI agents as MCP tools: product details,
 reviews, keyword search, best-sellers, deals, live offers and stock, and seller
-profiles across 23 country marketplaces. 12 tools: ten data tools with prices and
-retry rules in their descriptions, a free catalogue tool and a free feedback tool.
+profiles across 23 country marketplaces. 15 tools: ten data tools with prices and
+retry rules in their descriptions, a free catalogue tool, a free feedback tool and
+three tools that watch a product's price or stock on the user's account.
 
 ```bash
 npx -y apiguru-mcp
@@ -110,6 +111,9 @@ Avalanche). Either:
 | `seller_profile_batch` | Seller profiles (≤10 IDs) | $0.0036/item |
 | `seller_products` | A seller's catalogue | $0.003 |
 | `seller_reviews` | Seller feedback | $0.003 |
+| `watch_product` | Watch a product's price or stock on the user's account; we check it on a schedule and notify them | free to create; each check billed to the account (1 request for price, 2 for stock) |
+| `list_watches` | The user's watches and what fired | **free** |
+| `delete_watch` | Delete a watch | **free** |
 
 Every tool is annotated `readOnlyHint: true`; nothing here writes anywhere.
 

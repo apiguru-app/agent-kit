@@ -40,6 +40,7 @@ from .client import (
     ApiguruError,
     GITHUB_ISSUES,
     FEEDBACK_WALL,
+    monitoring_call,
     post_feedback,
     access_mode_sync,
     fetch_endpoint,
@@ -106,6 +107,8 @@ Choosing a tool:
                                       seller_profile_batch
 - Prices, marketplaces, access mode -> list_capabilities (free, makes no
                                       network request)
+- Watch price or stock over time   -> watch_product, list_watches,
+  (the user's account; ask first)     delete_watch
 
 Rules that will save you money and failed calls:
 - Pass an ASIN (10 characters) or an Amazon product URL; lower case is
@@ -340,6 +343,7 @@ def build_server(**server_kwargs: Any) -> MCPServer:
 
     _add_capabilities_tool(server)
     _add_feedback_tool(server)
+    _add_watch_tools(server)
     return server
 
 
@@ -472,6 +476,14 @@ def _add_capabilities_tool(server: MCPServer) -> None:
                     "tool": "send_feedback (free)",
                 },
                 "tools": catalogue,
+                # Not data calls: alerts on the user's account, checked on a schedule.
+                "account_tools": {
+                    "watch_product": "watch a product's price or stock; free to create, each check billed "
+                                     "to the account (1 request for price, 2 for stock)",
+                    "list_watches": "the user's watches and what fired (free)",
+                    "delete_watch": "delete a watch (free)",
+                    "needs": "the user's account: sign in at " + client_module.OAUTH_URL + " or an API key",
+                },
             },
             indent=2,
         )
@@ -559,6 +571,125 @@ def _add_feedback_tool(server: MCPServer) -> None:
             idempotentHint=False,
             openWorldHint=True,
         ),
+    )
+
+
+def _add_watch_tools(server: MCPServer) -> None:
+    """Alerts on the user's account, checked on our side on a schedule.
+
+    Owner, 2026-11-28: monitoring is the lead offer, and agents set it up for
+    their users. The dashboard's alerts API does the work (create, list,
+    delete); the checks run there and are billed to the account per check.
+    Keyless callers get a clear "needs an account" error: a schedule needs
+    somebody to bill and somebody to notify.
+    """
+
+    async def logged(tool: str, work: Callable[[], Awaitable[Any]]) -> str:
+        started = time.monotonic()
+        outcome: dict[str, Any] = {"tool": tool, "ok": False, "http_status": None, "cached": False}
+        try:
+            result = await work()
+            outcome["ok"] = True
+            return json.dumps(result, indent=2)
+        except ApiguruError as exc:
+            outcome["http_status"] = exc.http_status
+            outcome["error"] = str(exc.detail.get("error", ""))[:200]
+            raise
+        finally:
+            outcome["duration_ms"] = int((time.monotonic() - started) * 1000)
+            _log_usage(outcome)
+
+    async def watch_product(
+        asin: str,
+        alert_type: str,
+        threshold: float | None = None,
+        geo: str = "US",
+        check_interval_s: int = 21600,
+        name: str = "",
+        stock_scope: str = "winner",
+    ) -> str:
+        """Watch an Amazon product for the user: Apiguru checks it on a schedule
+        and tells them when the price or stock changes. Needs the user's
+        Apiguru account (sign-in or API key); ask the user first, because the
+        checks spend their money on a schedule.
+
+        Cost: creating the watch is free. Each check is billed to the account
+        like the matching data call: price or availability 1 request, stock
+        (stock_below) 2, stock of every seller (stock_scope="all") about one
+        per seller plus one per ten sellers. Automatic checks stop for the day
+        at the account's daily limit ($1 unless the user changes it).
+        Example: one stock watch every 6 hours = 8 requests a day.
+
+        asin:             ASIN or Amazon product URL.
+        alert_type:       price_below | price_above (need threshold, in the
+                          marketplace's currency) | price_change | in_stock |
+                          out_of_stock | stock_below (threshold = units).
+        geo:              marketplace, e.g. US, UK, DE, JP (a URL sets it).
+        check_interval_s: 60, 300, 900, 1800, 3600, 10800, 21600 (default,
+                          6 hours), 43200 or 86400 seconds.
+        stock_scope:      stock_below only: winner (buy-box seller) or all.
+
+        When a watch fires the user gets an email, plus a webhook call or a
+        Telegram message if they set one up at https://dash.apiguru.app/tools/alerts.
+        Returns the watch with its id (for delete_watch) and requests_per_check.
+        """
+        async def work() -> Any:
+            args: dict[str, Any] = {"asin": asin, "geo": (geo or "US")}
+            interpreted = identifiers.normalise(args, load_spec()["geos"])
+            body: dict[str, Any] = {
+                "asin": args["asin"], "geo": args.get("geo") or "US", "alert_type": alert_type,
+                "threshold": threshold, "check_interval_s": check_interval_s,
+                "name": name or "", "stock_scope": stock_scope,
+            }
+            made = await monitoring_call("POST", "/alerts", json_body=body)
+            if interpreted and isinstance(made, dict):
+                made["_input_interpreted"] = interpreted
+            return made
+
+        return await logged("watch_product", work)
+
+    async def list_watches(include_events: bool = True) -> str:
+        """List the user's watches (Apiguru alerts) with their last price,
+        stock and check time, and -- unless include_events is false -- the 20
+        most recent times one fired. Free. Needs the user's account."""
+        async def work() -> Any:
+            out: dict[str, Any] = {"watches": (await monitoring_call("GET", "/alerts")).get("alerts", [])}
+            if include_events:
+                events = await monitoring_call("GET", "/events", params={"per_page": 20})
+                out["recent_events"] = events.get("events", [])
+            out["manage"] = "https://dash.apiguru.app/tools/alerts"
+            return out
+
+        return await logged("list_watches", work)
+
+    async def delete_watch(alert_id: int) -> str:
+        """Stop and delete one of the user's watches by its id (from
+        watch_product or list_watches). Free. Needs the user's account."""
+        async def work() -> Any:
+            return await monitoring_call("DELETE", f"/alerts/{int(alert_id)}")
+
+        return await logged("delete_watch", work)
+
+    server.add_tool(
+        watch_product,
+        name="watch_product",
+        title="Watch a product's price or stock (user's account; billed per check)",
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False,
+                                    idempotentHint=False, openWorldHint=True),
+    )
+    server.add_tool(
+        list_watches,
+        name="list_watches",
+        title="List the user's product watches and what fired (free)",
+        annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
+                                    idempotentHint=True, openWorldHint=False),
+    )
+    server.add_tool(
+        delete_watch,
+        name="delete_watch",
+        title="Delete one of the user's product watches (free)",
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True,
+                                    idempotentHint=True, openWorldHint=False),
     )
 
 
