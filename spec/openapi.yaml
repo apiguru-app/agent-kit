@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Apiguru Amazon Data API
-  version: 1.1.72
+  version: 1.1.73
   summary: 'Real-time structured Amazon marketplace data: product details, reviews, search, best-sellers,
     deals, seller profiles, and live offers/stock across 23 country marketplaces.'
   description: 'Real-time structured Amazon marketplace data: product details, reviews, search, best-sellers,
@@ -127,7 +127,19 @@ paths:
         is the seller''s page. Three things a listing states are named at the top level: `whats_in_the_box`
         (the page''s "What''s in the box" list, an array of strings), `warranty` ("1 year manufacturer")
         and `ingredients` (the ingredient list as the page prints it); each is null when the listing states
-        none. `product_information` still holds the same rows under the page''s own labels. `product_photos`
+        none. Other sections the page shows are named as well: `protection_plans` (the buy box''s plans,
+        each with `title`, `price`, `price_text`, the plan''s own `asin`, `full_title`, `provider`, `rating`
+        and `ratings_count`), `important_information` (an object of heading to text, e.g. Safety Information,
+        Directions, Legal Disclaimer), `documents` (`title` and `url` of each product guide, usually a
+        PDF), `sustainability_features` (`name`, `description`, `certifications`), `newer_model` (the
+        newer listing Amazon points to: `asin`, `title`, `url`, `price`, `rating`, `ratings_count`, `availability`)
+        and `related_products` (every ASIN in the page''s related-products list; `title`, `image`, `price`
+        and `rating` are filled for the cards the page itself prints and null for the rest). `sponsored_products`
+        holds the sponsored cards when the page itself prints them, which most pages do not, so it is
+        often empty. A list is empty and an object null when the page has no such section. Where the listing
+        has no plain description, `product_description` is the description the page shows elsewhere (a
+        book''s description too) and `description_enhanced` is the brand''s A+ text that the page shows
+        in its place. `product_information` still holds the same rows under the page''s own labels. `product_photos`
         is this listing''s whole gallery at full size, in the page''s order (it used to hold one image,
         or thumbnails); other variants'' images stay under `variation`. A page that comes back with no
         product on it is fetched again and, failing that, answered as the unbilled 503 -- never as an

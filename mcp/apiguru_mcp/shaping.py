@@ -34,6 +34,9 @@ COMPACT_PRODUCT_FIELDS: tuple[str, ...] = (
     "about_product", "product_description", "product_overview",
     # what the listing states under its own name (2026-11-16); null when it states none
     "whats_in_the_box", "warranty", "ingredients",
+    # small sections the page shows (2026-12-01); the long ones (important_information,
+    # related_products, sponsored_products) stay out and are listed in _omitted_fields
+    "protection_plans", "newer_model", "documents",
     "product_photo", "product_url", "dimension", "weight",
     "customers_say", "variation_summary",
 )
