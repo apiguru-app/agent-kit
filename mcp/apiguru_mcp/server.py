@@ -109,6 +109,8 @@ Choosing a tool:
                                       network request)
 - Watch price or stock over time   -> watch_product, list_watches,
   (the user's account; ask first)     delete_watch
+- Watch a seller's storefront      -> watch_seller (new listings, gone,
+  (the user's account; ask first)     price changes)
 - Shopper search trends            -> keyword_demand, rising_searches,
   (weekly data, not live; paid,       product_demand
   no free calls)
@@ -483,8 +485,11 @@ def _add_capabilities_tool(server: MCPServer) -> None:
                 "account_tools": {
                     "watch_product": "watch a product's price or stock; free to create, each check billed "
                                      "to the account (1 request for price, 2 for stock)",
-                    "list_watches": "the user's watches and what fired (free)",
-                    "delete_watch": "delete a watch (free)",
+                    "watch_seller": "watch a seller's storefront for new listings, listings gone and price "
+                                    "changes; free to create, each check billed to the account (1 request per "
+                                    "48 listings read)",
+                    "list_watches": "the user's watches, seller watches and what fired (free)",
+                    "delete_watch": "delete a watch or a seller watch (free)",
                     "needs": "the user's account: sign in at " + client_module.OAUTH_URL + " or an API key",
                 },
             },
@@ -651,25 +656,89 @@ def _add_watch_tools(server: MCPServer) -> None:
 
         return await logged("watch_product", work)
 
+    async def watch_seller(
+        seller: str,
+        geo: str = "",
+        pages: int = 1,
+        check_interval_s: int = 21600,
+        notify_new: bool = True,
+        notify_removed: bool = True,
+        notify_price: bool = True,
+        price_change_pct: float = 0.0,
+        name: str = "",
+    ) -> str:
+        """Watch an Amazon seller's storefront for the user: Apiguru reads it
+        on a schedule and tells them about new listings, listings that are
+        gone and price changes. Needs the user's Apiguru account (sign-in or
+        API key); ask the user first, because the checks spend their money on
+        a schedule.
+
+        Cost: creating the watch is free. Each check reads the storefront
+        newest first, 48 listings per request, billed to the account like
+        seller_products; never more pages than the storefront has. Automatic
+        checks stop for the day at the account's daily limit ($1 unless the
+        user changes it). Example: 1 page every 6 hours = 4 requests a day.
+
+        seller:           the seller id (A + 9-20 letters/digits) or the
+                          seller's storefront link (seller= or me= in it).
+        geo:              marketplace, e.g. US, UK, DE, JP (a link sets it).
+        pages:            1-7; how many pages of 48 newest listings to read.
+        check_interval_s: 900, 1800, 3600, 10800, 21600 (default, 6 hours),
+                          43200 or 86400 seconds.
+        notify_new / notify_removed / notify_price: which changes to report.
+                          "Removed" is reported when the pages read hold the
+                          whole storefront.
+        price_change_pct: smallest price change reported, in percent (0 = all).
+
+        The first check records the storefront and reports nothing. Changes
+        reach the user by email, plus webhook or Telegram if set up at
+        https://dash.apiguru.app/tools/alerts. Returns the watch with its id
+        (delete_watch with seller_watch_id) and requests_per_check.
+        """
+        async def work() -> Any:
+            body: dict[str, Any] = {
+                "seller_id": (seller or "").strip(), "pages": pages, "check_interval_s": check_interval_s,
+                "notify_new": notify_new, "notify_removed": notify_removed, "notify_price": notify_price,
+                "price_change_pct": price_change_pct, "name": name or "",
+            }
+            if geo:
+                body["geo"] = geo
+            return await monitoring_call("POST", "/sellers", json_body=body)
+
+        return await logged("watch_seller", work)
+
     async def list_watches(include_events: bool = True) -> str:
         """List the user's watches (Apiguru alerts) with their last price,
-        stock and check time, and -- unless include_events is false -- the 20
-        most recent times one fired. Free. Needs the user's account."""
+        stock and check time, their seller watches, and -- unless
+        include_events is false -- the 20 most recent times one fired and the
+        20 most recent storefront changes. Free. Needs the user's account."""
         async def work() -> Any:
             out: dict[str, Any] = {"watches": (await monitoring_call("GET", "/alerts")).get("alerts", [])}
+            out["seller_watches"] = (await monitoring_call("GET", "/sellers")).get("sellers", [])
             if include_events:
                 events = await monitoring_call("GET", "/events", params={"per_page": 20})
                 out["recent_events"] = events.get("events", [])
+                if out["seller_watches"]:
+                    changes = await monitoring_call("GET", "/seller-events", params={"per_page": 20})
+                    out["recent_seller_changes"] = changes.get("events", [])
             out["manage"] = "https://dash.apiguru.app/tools/alerts"
             return out
 
         return await logged("list_watches", work)
 
-    async def delete_watch(alert_id: int) -> str:
-        """Stop and delete one of the user's watches by its id (from
-        watch_product or list_watches). Free. Needs the user's account."""
+    async def delete_watch(alert_id: int | None = None, seller_watch_id: int | None = None) -> str:
+        """Stop and delete one of the user's watches: a product watch by
+        alert_id (from watch_product or list_watches) or a seller watch by
+        seller_watch_id (from watch_seller or list_watches). Free. Needs the
+        user's account."""
         async def work() -> Any:
-            return await monitoring_call("DELETE", f"/alerts/{int(alert_id)}")
+            if seller_watch_id:
+                return await monitoring_call("DELETE", f"/sellers/{int(seller_watch_id)}")
+            if alert_id:
+                return await monitoring_call("DELETE", f"/alerts/{int(alert_id)}")
+            raise ApiguruError("Give alert_id (a product watch) or seller_watch_id (a seller watch).",
+                               http_status=400, billed=False, retryable=False, code="invalid_parameter",
+                               next_step="Call list_watches for the ids.")
 
         return await logged("delete_watch", work)
 
@@ -681,16 +750,23 @@ def _add_watch_tools(server: MCPServer) -> None:
                                     idempotentHint=False, openWorldHint=True),
     )
     server.add_tool(
+        watch_seller,
+        name="watch_seller",
+        title="Watch a seller's storefront for new listings and price changes (user's account; billed per check)",
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False,
+                                    idempotentHint=False, openWorldHint=True),
+    )
+    server.add_tool(
         list_watches,
         name="list_watches",
-        title="List the user's product watches and what fired (free)",
+        title="List the user's product and seller watches and what fired (free)",
         annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                                     idempotentHint=True, openWorldHint=False),
     )
     server.add_tool(
         delete_watch,
         name="delete_watch",
-        title="Delete one of the user's product watches (free)",
+        title="Delete one of the user's product or seller watches (free)",
         annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True,
                                     idempotentHint=True, openWorldHint=False),
     )

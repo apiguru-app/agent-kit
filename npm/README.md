@@ -2,9 +2,9 @@
 
 Live Amazon marketplace data for AI agents as MCP tools: product details,
 reviews, keyword search, best-sellers, deals, live offers and stock, and seller
-profiles across 23 country marketplaces, plus weekly shopper-demand data. 18 tools: thirteen data tools with prices and
+profiles across 23 country marketplaces, plus weekly shopper-demand data. 19 tools: thirteen data tools with prices and
 retry rules in their descriptions, a free catalogue tool, a free feedback tool and
-three tools that watch a product's price or stock on the user's account.
+four tools that watch a product's price or stock, or a seller's storefront, on the user's account.
 
 ```bash
 npx -y apiguru-mcp
@@ -115,10 +115,12 @@ Avalanche). Either:
 | `rising_searches` | The keywords rising fastest among shoppers (weekly data, no free calls) | $0.05 per answer |
 | `product_demand` | Monthly shopper views of one ASIN per store (weekly data, no free calls) | $0.05 per answer |
 | `watch_product` | Watch a product's price or stock on the user's account; we check it on a schedule and notify them | free to create; each check billed to the account (1 request for price, 2 for stock) |
-| `list_watches` | The user's watches and what fired | **free** |
-| `delete_watch` | Delete a watch | **free** |
+| `watch_seller` | Watch a seller's storefront on the user's account: new listings, listings gone, price changes | free to create; each check billed to the account (1 request per 48 listings read) |
+| `list_watches` | The user's watches, seller watches and what fired | **free** |
+| `delete_watch` | Delete a watch or a seller watch | **free** |
 
-Every tool is annotated `readOnlyHint: true`; nothing here writes anywhere.
+The data tools are annotated `readOnlyHint: true`; only the watch tools and `send_feedback` write
+(to the user's own alerts and to the public feedback wall).
 
 ## Links
 

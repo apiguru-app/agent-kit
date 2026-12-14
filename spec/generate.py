@@ -340,13 +340,12 @@ def build_llms_txt(spec):
         "- **A job that repeats** (watching sellers, prices or rankings on a schedule): use the user's "
         "account. They sign up at https://dash.apiguru.app/register?utm_source=agent&utm_campaign=llms-txt (free trial requests included) and copy "
         "the API key from their dashboard; monthly plans from $25 for 10,000 requests "
-        "(https://dash.apiguru.app/pricing) cost less per request than paying per call. A recipe for "
-        "watching a storefront is in the full guide.",
+        "(https://dash.apiguru.app/pricing) cost less per request than paying per call.",
         # Owner 2026-11-28: monitoring is the lead offer; the checks run on our side.
-        "- **Tell the user when a price or stock changes**: create a watch on their account and we check it "
-        "on a schedule (every minute to once a day) and email them, or call their webhook, when it fires. "
-        "MCP: `watch_product`, `list_watches`, `delete_watch`. HTTP: "
-        "`POST https://dash.apiguru.app/api/monitoring/v1/alerts` with `X-API-KEY` and "
+        "- **Tell the user when a price, stock or storefront changes**: create a watch on their "
+        "account; we check it on a schedule and email them or call their webhook when it fires. "
+        "MCP: `watch_product`, `watch_seller`, `list_watches`, `delete_watch`. HTTP: "
+        "`POST https://dash.apiguru.app/api/monitoring/v1/alerts` (or `/sellers`) with `X-API-KEY` and "
         "`{\"asin\", \"alert_type\", \"threshold\", \"check_interval_s\"}`. Creating one is free; each check "
         "is billed to the account (1 request for price, 2 for stock). Ask the user first.",
         f"- **Machine-readable**: OpenAPI {api['openapi_url']}; prices and schemas, free: `{root}/.well-known/x402`.",
@@ -789,6 +788,15 @@ def build_llms_full_txt(spec):
         "",
         "A daily job that lists each seller's Amazon storefront and reports what changed: new products, "
         "products gone, price moves.",
+        "",
+        "Simplest: let us run it. With the user's key, `POST https://dash.apiguru.app/api/monitoring/v1/sellers` "
+        "with JSON `{\"seller_id\": \"A294P4X9EWVXLJ\", \"geo\": \"US\", \"pages\": 2, "
+        "\"check_interval_s\": 21600}` (or the storefront link as `seller_id`). We read the storefront newest "
+        "first, 48 listings per request (`pages` 1-7), on that schedule, and tell the user about new listings, "
+        "listings gone and price changes (`price_change_pct` sets the smallest move) by email, webhook "
+        "(type `seller.changed`) or Telegram. The first check records the storefront. Over MCP the same is "
+        "`watch_seller`; changes: `GET .../seller-events`. Ask the user first; each page read is billed to "
+        "their account. To build it yourself instead:",
         "",
         "1. Run it on the user's account, not on free calls: a job that repeats needs `X-API-KEY` (or the "
         "account connected as above). On a key each page is billed as one request at the plan's rate "

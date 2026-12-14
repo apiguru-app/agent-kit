@@ -219,6 +219,8 @@ Two answer shapes, for history's sake. The v2 endpoints answer `{success, data, 
 
 A daily job that lists each seller's Amazon storefront and reports what changed: new products, products gone, price moves.
 
+Simplest: let us run it. With the user's key, `POST https://dash.apiguru.app/api/monitoring/v1/sellers` with JSON `{"seller_id": "A294P4X9EWVXLJ", "geo": "US", "pages": 2, "check_interval_s": 21600}` (or the storefront link as `seller_id`). We read the storefront newest first, 48 listings per request (`pages` 1-7), on that schedule, and tell the user about new listings, listings gone and price changes (`price_change_pct` sets the smallest move) by email, webhook (type `seller.changed`) or Telegram. The first check records the storefront. Over MCP the same is `watch_seller`; changes: `GET .../seller-events`. Ask the user first; each page read is billed to their account. To build it yourself instead:
+
 1. Run it on the user's account, not on free calls: a job that repeats needs `X-API-KEY` (or the account connected as above). On a key each page is billed as one request at the plan's rate (https://dash.apiguru.app/pricing).
 2. For each seller id, fetch `https://agent.apiguru.app/agent/v1/v2/seller-products/<seller_id>/<geo>` and follow `_links.next` until there is none or `metadata.reachable_pages` is reached (7 at most). For a store larger than one sort order shows, page `sort_by=NEWEST` as well and split it into `min_price`/`max_price` bands, as above; dedupe by `asin`.
 3. Keep `asin`, `product_title` and `product_price` from each run and compare with the last one.
