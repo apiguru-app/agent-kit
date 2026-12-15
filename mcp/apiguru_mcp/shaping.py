@@ -442,7 +442,7 @@ LIST_NOTES: dict[str, tuple[str, ...]] = {
         "`available_subcategories` lists the children of the one shown, whose "
         "ids `subcategory_code` takes. The marketplace's departments "
         "(`available_categories`, slugs differ per marketplace) come with "
-        "compact=false. 50 rows a page, pages 1-5.",
+        "compact=false. 50 rows a page, pages 1-2 (a list holds 100).",
         "`category_resolution.via` says how `category` was read; `fragment` "
         "means a word matched a department name ('shoes' -> the whole "
         "'Clothing, Shoes & Jewelry' department) and `hint` then lists the "

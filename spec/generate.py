@@ -582,10 +582,13 @@ def build_llms_full_txt(spec):
         "Amazon serves another page -- in path form "
         f"(`{api['agent_base_url']}/v2/seller-products/<seller_id>/US/2`) when the call had "
         "no filters, with the full query string when it had some, so the next page is the "
-        "same list. Amazon serves at most 7 pages of one query: `metadata.reachable_pages` "
-        "is the last one, and a page past it is a free 400 `page_out_of_range`. When "
-        "`metadata.total_pages` is larger, `pagination_note` says how to see the rest: split "
-        "the query into `min_price`/`max_price` bands or by `category_id`.",
+        "same list. `metadata.reachable_pages` is the last page Amazon serves for that list and "
+        "`metadata.next_page` the next one (null on the last); a page past the end is a free 400 "
+        "`page_out_of_range`. How deep a list goes is Amazon's call: a keyword search across all "
+        "departments ends after a few hundred results (on amazon.com 7 pages of 48), the same search "
+        "with `category_id` (a browse node id, or a department: page 1 lists them in "
+        "`available_filters.departments`) is served up to 400 pages, and a storefront to its last listing. When "
+        "`metadata.total_pages` is larger, `pagination_note` says how to see the rest.",
         "",
         "`variations` is capped at 10: enough to seed traversal, and small "
         "enough not to matter on a single-product question (100 of them were "
@@ -779,8 +782,8 @@ def build_llms_full_txt(spec):
         "sort order, and no order holds all of them: on one store the default (relevance) order counted 321 "
         "products and repeated some across its pages while NEWEST counted 1,898; on another the two orders "
         "shared 90 of 161 products. To list a whole storefront, page through `sort_by=RELEVANCE` and "
-        "`sort_by=NEWEST`, split a store larger than 336 products (7 pages of 48) into "
-        "`min_price`/`max_price` bands, and dedupe by `asin`; page 1 says so in `coverage_note`. An empty "
+        "`sort_by=NEWEST`, each to its last page (`_links.next` until there is none), and dedupe by "
+        "`asin`; page 1 says so in `coverage_note`. An empty "
         "storefront (`note`) looks the same for a seller with no listings and for an id that is not a "
         "seller: `/seller-profile` tells them apart.",
         "",
@@ -792,7 +795,7 @@ def build_llms_full_txt(spec):
         "Simplest: let us run it. With the user's key, `POST https://dash.apiguru.app/api/monitoring/v1/sellers` "
         "with JSON `{\"seller_id\": \"A294P4X9EWVXLJ\", \"geo\": \"US\", \"pages\": 2, "
         "\"check_interval_s\": 21600}` (or the storefront link as `seller_id`). We read the storefront newest "
-        "first, 48 listings per request (`pages` 1-7), on that schedule, and tell the user about new listings, "
+        "first, 48 listings per request (`pages` 1-40), on that schedule, and tell the user about new listings, "
         "listings gone and price changes (`price_change_pct` sets the smallest move) by email, webhook "
         "(type `seller.changed`) or Telegram. The first check records the storefront. Over MCP the same is "
         "`watch_seller`; changes: `GET .../seller-events`. Ask the user first; each page read is billed to "
@@ -802,9 +805,9 @@ def build_llms_full_txt(spec):
         "account connected as above). On a key each page is billed as one request at the plan's rate "
         "(https://dash.apiguru.app/pricing).",
         f"2. For each seller id, fetch `{api['agent_base_url']}/v2/seller-products/<seller_id>/<geo>` and "
-        "follow `_links.next` until there is none or `metadata.reachable_pages` is reached (7 at most). For "
-        "a store larger than one sort order shows, page `sort_by=NEWEST` as well and split it into "
-        "`min_price`/`max_price` bands, as above; dedupe by `asin`.",
+        "follow `_links.next` until there is none (a storefront is served to its last listing, 48 a "
+        "page). For a store larger than one sort order shows, page `sort_by=NEWEST` as well, as above; "
+        "dedupe by `asin`.",
         "3. Keep `asin`, `product_title` and `product_price` from each run and compare with the last one.",
         "4. Optional: `/seller-profile/<id>,<id>,.../<geo>` (up to 10 sellers per call) for each seller's "
         "rating and feedback count, and `/v2/seller-reviews` for new feedback.",

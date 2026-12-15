@@ -34,10 +34,11 @@ import json
 import logging
 import os
 from contextlib import asynccontextmanager
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
+from starlette.datastructures import URL
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, PlainTextResponse
@@ -132,6 +133,41 @@ def accept_shortfall(method: str, accept: str | None) -> tuple[str, ...] | None:
         else ("text/event-stream",)
     missing = tuple(t for t in needed if t not in header)
     return needed if missing else None
+
+
+class AuthorizationIssuerMiddleware(BaseHTTPMiddleware):
+    """RFC 9207 for both SDK errors at /authorize and our login callbacks."""
+
+    METADATA = "/.well-known/oauth-authorization-server"
+
+    def __init__(self, app, issuer: str, login_path: str):
+        super().__init__(app)
+        self.issuer = issuer
+        self.paths = {self.METADATA, "/authorize", login_path}
+
+    async def __call__(self, scope, receive, send):
+        # Leave the streaming transports and token endpoints untouched.
+        if scope["type"] != "http" or scope["path"] not in self.paths:
+            return await self.app(scope, receive, send)
+        return await super().__call__(scope, receive, send)
+
+    async def dispatch(self, request, call_next):
+        response = await call_next(request)
+        if request.url.path == self.METADATA and response.status_code == 200:
+            body = b"".join([chunk async for chunk in response.body_iterator])
+            metadata = json.loads(body)
+            if metadata["issuer"] != self.issuer:
+                raise RuntimeError("OAuth discovery issuer does not match the callback issuer")
+            metadata["authorization_response_iss_parameter_supported"] = True
+            headers = dict(response.headers)
+            headers.pop("content-length", None)
+            return JSONResponse(metadata, headers=headers)
+        if 300 <= response.status_code < 400 and "location" in response.headers:
+            target = URL(response.headers["location"])
+            # The intermediate redirect to the sign-in form only carries txn.
+            if {"code", "error"}.intersection(parse_qs(target.query)):
+                response.headers["location"] = str(target.include_query_params(iss=self.issuer))
+        return response
 
 
 class SignInRequiredMiddleware:
@@ -575,6 +611,7 @@ def create_app(streamable_http_path: str = "/mcp", host: str = "127.0.0.1"):
             Middleware(RequestContextMiddleware),
             Middleware(AuthenticationMiddleware, backend=BearerAuthBackend(ProviderTokenVerifier(provider))),
             Middleware(AuthContextMiddleware),
+            Middleware(AuthorizationIssuerMiddleware, issuer=issuer, login_path=LOGIN_PATH),
             *trends_middleware,
         ],
         lifespan=lifespan,

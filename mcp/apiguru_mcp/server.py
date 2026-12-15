@@ -682,7 +682,7 @@ def _add_watch_tools(server: MCPServer) -> None:
         seller:           the seller id (A + 9-20 letters/digits) or the
                           seller's storefront link (seller= or me= in it).
         geo:              marketplace, e.g. US, UK, DE, JP (a link sets it).
-        pages:            1-7; how many pages of 48 newest listings to read.
+        pages:            1-40; how many pages of 48 newest listings to read.
         check_interval_s: 900, 1800, 3600, 10800, 21600 (default, 6 hours),
                           43200 or 86400 seconds.
         notify_new / notify_removed / notify_price: which changes to report.

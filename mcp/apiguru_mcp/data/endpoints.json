@@ -2,7 +2,7 @@
   "$comment": "CANONICAL SOURCE OF TRUTH for the Apiguru Agent Kit. openapi.yaml and llms.txt are GENERATED from this file by generate.py - do not hand-edit those. Every field here was derived by reading the live blueprint code under docker-setup/backend/app/blueprints/; the `source` key on each endpoint names the file so drift can be re-checked.",
   "api": {
     "name": "Apiguru Amazon Data API",
-    "version": "1.1.75",
+    "version": "1.1.76",
     "base_url": "https://dash.apiguru.app/api/v1",
     "agent_base_url": "https://agent.apiguru.app/agent/v1",
     "mcp_url": "https://mcp.apiguru.app/mcp",
@@ -379,7 +379,7 @@
           },
           "category_id": {
             "type": "string",
-            "description": "Amazon browse node id to restrict to, e.g. 172282 (Electronics on US). Take one from a best_sellers answer's available_subcategories, a product's category_path, or node= in an Amazon URL. Ids differ per marketplace."
+            "description": "Restrict to a category: an Amazon browse node id (e.g. 172282, Electronics on US; take one from a best_sellers answer's available_subcategories, a product's category_path, or node= in an Amazon URL; ids differ per marketplace), or a search department by id or name (electronics, \"Grocery & Gourmet Food\"; page 1 of a search without category_id lists the marketplace's departments in available_filters.departments). A search across all departments ends after a few hundred results; a category's list is served up to 400 pages."
           },
           "min_price": {
             "type": "number",
@@ -487,7 +487,7 @@
         "amazon_request_count": 1,
         "request_id": "0f1c2d3e-4a5b-6c7d-8e9f-0a1b2c3d4e5f"
       },
-      "notes": "Blank values and the literal string 'null' are treated as unset. Invalid page, sort_by, price, product_condition or deal_type is a free 400 naming the parameter and the allowed values. Condition and deal refinements are per marketplace; a marketplace that lacks one gets the unfiltered feed plus an entry under filters_ignored, never a silent empty page. `product_num_ratings` is an integer; `offers_count` is the \"N offers\" count a result card shows, an integer, and null when the card shows none (most cards; it used to default to 1; \"21+ used & new offers\" reads 21); `product_minimum_offer_price` is the price on the card's \"More Buying Choices\" line -- the lowest among the listing's other offers, new or used -- a decimal string, null when the card shows no such line; under product_condition=USED the answer carries `price_note`, which says which price is which, and offers_stock with the USED_* conditions returns the used offers themselves; `product_brand` is the brand line Amazon prints above some titles (fashion and many branded listings) and null on cards without one -- product_details has `brand_name` for every ASIN; `product_star_rating`, `product_price` and `product_original_price` are decimal strings; a null field means Amazon did not show it. `is_prime` is true when the result carries a Prime badge or its delivery line offers Prime delivery. `metadata.reachable_pages` says how far `page` can go: Amazon serves at most 7 pages of a query even when `metadata.total_pages` counts more (then `pagination_note` says how to split the query). `metadata.next_page` is the page to ask for next (null on the last one) and `_links.next` its link; each row's `position` is its place on this page, from 1, sponsored rows counted as Amazon lists them; a page past the end is a free 400 `page_out_of_range`. A full page is up to 48 results and about 54 KB; the tool returns the first 10 as light rows by default and the answer carries `_truncated`, `_omitted_fields`, `_projection` and `_notes`. filters_applied echoes the effective sort_by (RELEVANCE when none was sent). A BEST_SELLERS ordering is Amazon's query-scoped popularity, not a category rank: a row's `badges` / `is_best_seller` are what the result card showed for this query, and an ASIN that is #1 in its subcategory can carry no badge here while product_details reports best_seller=true with the rank. For a rank claim, use product_details or best_sellers. An empty `products` list is served as success only when Amazon itself reports 0 results (metadata.total is 0 and `hint` says so). Anything else that is not a usable result is an unbilled, retryable 503 with code upstream_unavailable.",
+      "notes": "Blank values and the literal string 'null' are treated as unset. Invalid page, sort_by, price, product_condition or deal_type is a free 400 naming the parameter and the allowed values. Condition and deal refinements are per marketplace; a marketplace that lacks one gets the unfiltered feed plus an entry under filters_ignored, never a silent empty page. `product_num_ratings` is an integer; `offers_count` is the \"N offers\" count a result card shows, an integer, and null when the card shows none (most cards; it used to default to 1; \"21+ used & new offers\" reads 21); `product_minimum_offer_price` is the price on the card's \"More Buying Choices\" line -- the lowest among the listing's other offers, new or used -- a decimal string, null when the card shows no such line; under product_condition=USED the answer carries `price_note`, which says which price is which, and offers_stock with the USED_* conditions returns the used offers themselves; `product_brand` is the brand line Amazon prints above some titles (fashion and many branded listings) and null on cards without one -- product_details has `brand_name` for every ASIN; `product_star_rating`, `product_price` and `product_original_price` are decimal strings; a null field means Amazon did not show it. `is_prime` is true when the result carries a Prime badge or its delivery line offers Prime delivery. `metadata.reachable_pages` says how far `page` can go, from Amazon's own page count for the list: a keyword search across all departments ends after a few hundred results (amazon.com: 7 pages of 48, or 20 of 16), while the same search with `category_id` (a browse node id, or a department from `available_filters.departments`, listed on page 1 of a search without category_id) is served up to 400 pages; when `metadata.total_pages` counts more, `pagination_note` says how to go deeper. With `seller_id`, pages past the seller filter's end are read from the seller's storefront, so they too go to the last listing. `metadata.next_page` is the page to ask for next (null on the last one) and `_links.next` its link; each row's `position` is its place on this page, from 1, sponsored rows counted as Amazon lists them; a page past the end is a free 400 `page_out_of_range`. A page holds the rows Amazon's layout for that list shows (`metadata.page_size`: usually 48, 16 or 24) and a 48-row page is about 54 KB; the tool returns the first 10 as light rows by default and the answer carries `_truncated`, `_omitted_fields`, `_projection` and `_notes`. filters_applied echoes the effective sort_by (RELEVANCE when none was sent). A BEST_SELLERS ordering is Amazon's query-scoped popularity, not a category rank: a row's `badges` / `is_best_seller` are what the result card showed for this query, and an ASIN that is #1 in its subcategory can carry no badge here while product_details reports best_seller=true with the rank. For a rank claim, use product_details or best_sellers. An empty `products` list is served as success only when Amazon itself reports 0 results (metadata.total is 0 and `hint` says so). Anything else that is not a usable result is an unbilled, retryable 503 with code upstream_unavailable.",
       "mcp_params": {
         "limit": {
           "type": "integer",
@@ -741,9 +741,9 @@
           "page": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 5,
+            "maximum": 2,
             "default": 1,
-            "description": "Result page, 1-based, 50 rows each; Amazon's lists stop at page 5."
+            "description": "Result page, 1-based, 50 rows each; Amazon's lists hold 100 items, so they stop at page 2."
           },
           "geo": {
             "type": "string",
@@ -854,7 +854,7 @@
           "description": "Comma-separated row fields to return instead of the light set, e.g. \"asin,product_title,product_price\". Rows list what they left out under _omitted_fields."
         }
       },
-      "llms_hint": "`category` (slug or name), `subcategory_code`, `page` 1-5 (50 rows each)."
+      "llms_hint": "`category` (slug or name), `subcategory_code`, `page` 1-2 (50 rows each)."
     },
     {
       "name": "deals",
@@ -1218,7 +1218,7 @@
           },
           "category_id": {
             "type": "string",
-            "description": "Amazon browse node id to restrict to, e.g. 172282 (Electronics on US). Take one from a best_sellers answer's available_subcategories, a product's category_path, or node= in an Amazon URL. Ids differ per marketplace."
+            "description": "Amazon browse node id to restrict to, e.g. 172282 (Electronics on US). Take one from a best_sellers answer's available_subcategories, a product's category_path, or node= in an Amazon URL. Ids differ per marketplace. A storefront takes node ids only, not department names."
           },
           "min_price": {
             "type": "number",
@@ -1271,7 +1271,7 @@
         },
         "request_id": "0f1c2d3e-4a5b-6c7d-8e9f-0a1b2c3d4e5f"
       },
-      "notes": "A malformed seller_id is a free 400, as on seller_profile_batch. metadata.total_pages counts every page of the result (48 rows a page), but Amazon serves at most 7 pages of one query: metadata.reachable_pages is how far page can go, and when it is less, pagination_note says how to see the rest (min_price/max_price bands or category_id). _links.next is the next page while there is one; a page past the end is a free 400 page_out_of_range. Invalid sort_by, price, product_condition or deal_type is a free 400 that lists the allowed values. No single sort order lists a whole storefront: Amazon's relevance order (the default) can count far fewer products than the store holds and repeats products across pages, and other orders include products it leaves out (measured on one store: relevance 321, NEWEST 1,898; on another, relevance and NEWEST shared 90 of 161 products). Page 1 of a storefront without `query` carries `coverage_note` with the recipe: page through sort_by=RELEVANCE and sort_by=NEWEST, split a store larger than 336 products into min_price/max_price bands, dedupe by asin. An empty storefront carries `note`: Amazon reports 0 products for a seller with no listings on that marketplace and for an id that is not a seller alike, so check it with seller_profile_batch (`_links.seller_profile`). Rows have the search row shape: `offers_count` is null unless the card shows a count, and `product_brand` is null on most storefront cards (Amazon prints no brand line there; product_details has `brand_name`). Rows carry `position` (their place on this page, from 1) and metadata carries `next_page`, as on search.",
+      "notes": "A malformed seller_id is a free 400, as on seller_profile_batch. Pages hold 48 rows and run to the storefront's last listing: metadata.reachable_pages is how far page can go and metadata.next_page is the next page (null on the last). _links.next is the next page while there is one; a page past the end is a free 400 page_out_of_range. Invalid sort_by, price, product_condition or deal_type is a free 400 that lists the allowed values. No single sort order lists a whole storefront: Amazon's relevance order (the default) can count far fewer products than the store holds and repeats products across pages, and other orders include products it leaves out (measured on one store: relevance 321, NEWEST 1,898; on another, relevance and NEWEST shared 90 of 161 products). Page 1 of a storefront without `query` carries `coverage_note` with the recipe: page through sort_by=RELEVANCE and sort_by=NEWEST to the last page of each, dedupe by asin. An empty storefront carries `note`: Amazon reports 0 products for a seller with no listings on that marketplace and for an id that is not a seller alike, so check it with seller_profile_batch (`_links.seller_profile`). Rows have the search row shape: `offers_count` is null unless the card shows a count, and `product_brand` is null on most storefront cards (Amazon prints no brand line there; product_details has `brand_name`). Rows carry `position` (their place on this page, from 1) and metadata carries `next_page`, as on search.",
       "mcp_params": {
         "limit": {
           "type": "integer",
