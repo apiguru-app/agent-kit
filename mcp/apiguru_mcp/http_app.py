@@ -1,7 +1,8 @@
 """Remote (streamable HTTP) deployment of the Apiguru MCP server.
 
-Two MCP endpoints on one host:
+MCP endpoints on one host:
 
+* `/trends`   Standalone read-only weekly report on hosted deployments.
 * `/mcp`      keyless. Anyone can call it; the gateway serves a small free
               probe budget, then answers 402. Send `X-API-KEY`
               to bill an existing account instead.
@@ -29,6 +30,7 @@ session state: there are no subscriptions, resources or sampling.
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 from contextlib import asynccontextmanager
@@ -47,6 +49,7 @@ from .client import request_api_key, request_client_ip, request_route, request_u
 from .server import build_server
 from .spec import api_info, endpoints, load_spec, price_label
 from .traffic import McpTrafficMiddleware, OpenOriginMiddleware
+from .trends import PATH as TRENDS_PATH, SIGNED_IN_TOOLS, build_trends_server
 
 logger = logging.getLogger(__name__)
 
@@ -131,6 +134,90 @@ def accept_shortfall(method: str, accept: str | None) -> tuple[str, ...] | None:
     return needed if missing else None
 
 
+class SignInRequiredMiddleware:
+    """Ask for a sign-in only when a tool needs one.
+
+    /trends is open to anyone, but a call to one of SIGNED_IN_TOOLS without an
+    account answers HTTP 401 with the resource metadata -- the MCP signal on
+    which a client (claude.ai's "sign-in on server request") offers the Apiguru
+    sign-in, then repeats the call with a token. Pure ASGI, placed inside the
+    auth middleware so scope["user"] is already resolved.
+    """
+
+    def __init__(self, app, path: str, tools: frozenset[str], metadata_url: str):
+        self.app = app
+        self.path = path
+        self.tools = tools
+        self.challenge = (
+            'Bearer error="invalid_token", '
+            'error_description="Sign in with a free Apiguru account to use this tool", '
+            f'resource_metadata="{metadata_url}"'
+        ).encode()
+
+    @staticmethod
+    def signed_in(scope) -> bool:
+        if getattr(scope.get("user"), "is_authenticated", False):
+            return True
+        headers = dict(scope.get("headers") or [])
+        if headers.get(b"x-api-key"):
+            return True
+        authorization = headers.get(b"authorization", b"").decode("latin-1")
+        if authorization.lower().startswith("bearer "):
+            # An API key sent as a bearer token is a key (RequestContextMiddleware);
+            # one of OUR tokens that did not resolve to a user is not a sign-in.
+            candidate = authorization[7:].strip()
+            return bool(candidate) and not candidate.startswith("apg_")
+        return False
+
+    def wants_sign_in(self, parsed) -> bool:
+        messages = parsed if isinstance(parsed, list) else [parsed]
+        return any(
+            isinstance(m, dict) and m.get("method") == "tools/call"
+            and isinstance(m.get("params"), dict) and m["params"].get("name") in self.tools
+            for m in messages
+        )
+
+    async def __call__(self, scope, receive, send):
+        if (scope["type"] != "http" or scope.get("path") != self.path
+                or scope.get("method") != "POST" or self.signed_in(scope)):
+            await self.app(scope, receive, send)
+            return
+        chunks: list[bytes] = []
+        more = True
+        while more:
+            message = await receive()
+            if message["type"] == "http.disconnect":
+                return
+            chunks.append(message.get("body", b""))
+            more = message.get("more_body", False)
+        body = b"".join(chunks)
+        try:
+            parsed = json.loads(body)
+        except ValueError:
+            parsed = None
+        if self.wants_sign_in(parsed):
+            payload = json.dumps({"error": "invalid_token",
+                                  "error_description": "Sign in with a free Apiguru account to use this tool."}).encode()
+            await send({"type": "http.response.start", "status": 401, "headers": [
+                (b"content-type", b"application/json"),
+                (b"content-length", str(len(payload)).encode()),
+                (b"www-authenticate", self.challenge),
+            ]})
+            await send({"type": "http.response.body", "body": payload})
+            return
+
+        replayed = False
+
+        async def replay():
+            nonlocal replayed
+            if not replayed:
+                replayed = True
+                return {"type": "http.request", "body": body, "more_body": False}
+            return await receive()
+
+        await self.app(scope, replay, send)
+
+
 class AcceptGuardMiddleware(BaseHTTPMiddleware):
     """Answer the Accept-header 406 with something an agent can act on.
 
@@ -151,6 +238,8 @@ class AcceptGuardMiddleware(BaseHTTPMiddleware):
         if request.url.path in self._paths:
             needed = accept_shortfall(request.method, request.headers.get("Accept"))
             if needed is not None:
+                if request.url.path == TRENDS_PATH:
+                    return JSONResponse({"error": f"Set Accept to {', '.join(needed)}."}, status_code=406)
                 return JSONResponse(
                     {
                         "error": (
@@ -325,6 +414,26 @@ def create_app(streamable_http_path: str = "/mcp", host: str = "127.0.0.1"):
     )
 
     mcp_paths = (streamable_http_path, ACCOUNT_PATH)
+    backend = os.environ.get("APIGURU_API_INTERNAL_URL", "").strip().rstrip("/")
+    if backend:
+        if TRENDS_PATH in mcp_paths:
+            raise ValueError("The hosted Search Trends path is reserved")
+        trends = build_trends_server(backend).streamable_http_app(
+            streamable_http_path=TRENDS_PATH, host=host, stateless_http=True,
+            transport_security=security,
+        )
+        # Share HTTP transport middleware only. Each SDK app owns its registry
+        # and session manager, both with and without the optional OAuth app.
+        original_lifespan = open_app.router.lifespan_context
+
+        @asynccontextmanager
+        async def public_lifespan(app):
+            async with original_lifespan(app), trends.router.lifespan_context(trends):
+                yield
+
+        open_app.router.lifespan_context = public_lifespan
+        open_app.routes.extend(trends.routes)
+        mcp_paths += (TRENDS_PATH,)
     open_origins = _open_origins()
     cors_origins = ["*"] if open_origins else sorted(security.allowed_origins or [])
 
@@ -423,10 +532,32 @@ def create_app(streamable_http_path: str = "/mcp", host: str = "127.0.0.1"):
     # it, and the Accept guard replaces a bare 406 with a document that says
     # which header to send -- both before authentication, which a preflight
     # carries no credentials for anyway.
+    from starlette.routing import Route
+
+    trends_routes, trends_middleware = [], []
+    if TRENDS_PATH in mcp_paths:
+        # Protected resource metadata for /trends (RFC 9728, path-suffixed like
+        # the SDK's own for /account), named by the 401 SignInRequiredMiddleware
+        # sends. Tokens for it come from the same issuer and work on any path.
+        trends_metadata_url = f"{issuer}/.well-known/oauth-protected-resource{TRENDS_PATH}"
+
+        async def trends_resource_metadata(_request: Request):
+            return JSONResponse({
+                "resource": f"{issuer}{TRENDS_PATH}",
+                "authorization_servers": [issuer],
+                "bearer_methods_supported": ["header"],
+            })
+
+        trends_routes = [Route(f"/.well-known/oauth-protected-resource{TRENDS_PATH}",
+                               trends_resource_metadata, methods=["GET"])]
+        trends_middleware = [Middleware(SignInRequiredMiddleware, path=TRENDS_PATH,
+                                        tools=SIGNED_IN_TOOLS, metadata_url=trends_metadata_url)]
+
     app = Starlette(
         routes=[
             *create_login_routes(provider, store),
             *account_app.routes,
+            *trends_routes,
             *open_app.routes,
         ],
         middleware=[
@@ -444,6 +575,7 @@ def create_app(streamable_http_path: str = "/mcp", host: str = "127.0.0.1"):
             Middleware(RequestContextMiddleware),
             Middleware(AuthenticationMiddleware, backend=BearerAuthBackend(ProviderTokenVerifier(provider))),
             Middleware(AuthContextMiddleware),
+            *trends_middleware,
         ],
         lifespan=lifespan,
     )

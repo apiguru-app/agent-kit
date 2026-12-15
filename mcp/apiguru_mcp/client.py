@@ -80,6 +80,8 @@ TIMEOUT = httpx.Timeout(connect=10.0, read=180.0, write=30.0, pool=10.0)
 
 INTERNAL_TOKEN_HEADER = "X-Apiguru-Internal-Token"
 INTERNAL_CLIENT_HEADER = "X-Apiguru-Client-IP"
+# The end client's own User-Agent, sent next to its address (hosted server only).
+INTERNAL_CLIENT_UA_HEADER = "X-Apiguru-Client-UA"
 
 # x402 v2 header names, as the gateway reads and writes them.
 PAYMENT_SIGNATURE_HEADER = "PAYMENT-SIGNATURE"
@@ -548,6 +550,9 @@ async def _fetch(
             headers[INTERNAL_TOKEN_HEADER] = internal[1]
             if client_ip:
                 headers[INTERNAL_CLIENT_HEADER] = client_ip
+            client_ua = (request_user_agent.get() or "").strip()
+            if client_ua:
+                headers[INTERNAL_CLIENT_UA_HEADER] = client_ua[:200]
         if payment is not None:
             try:
                 headers[PAYMENT_SIGNATURE_HEADER] = _payment_header(payment)

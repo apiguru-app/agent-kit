@@ -1,0 +1,19 @@
+{
+  "name": "apiguru-search-trends",
+  "version": "1.1.0",
+  "description": "Discover rising product searches, compare weekly interest and see keyword history using Apiguru's sample of Amazon shopping searches.",
+  "author": {
+    "name": "Apiguru",
+    "email": "support@apiguru.app",
+    "url": "https://apiguru.app"
+  },
+  "homepage": "https://apiguru.app",
+  "privacyPolicyUrl": "https://dash.apiguru.app/privacy",
+  "license": "MIT",
+  "keywords": [
+    "amazon",
+    "search-trends",
+    "market-research",
+    "ecommerce"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "apiguru-search-trends": {
+      "type": "http",
+      "url": "https://mcp.apiguru.app/trends"
+    }
+  }
+}
