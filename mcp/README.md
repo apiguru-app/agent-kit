@@ -31,7 +31,7 @@ uvx apiguru-mcp
 ```
 
 No Python or uv on the machine? `npx -y apiguru-mcp` (Node 18+) runs a stdio
-bridge to the hosted server with the same 19 tools; see `../npm/README.md`.
+bridge to the hosted server with the same 23 tools; see `../npm/README.md`.
 
 ### Claude Code
 
@@ -99,6 +99,8 @@ Streamable HTTP. Send `X-API-KEY` if you have one; omit it to go keyless.
 | `product_details_batch` | Up to 20 ASINs at once | $0.0024/item |
 | `product_reviews` | Reviews, rating, "customers say" | $0.003 |
 | `search` | Keyword search with filters and sorting | $0.003 |
+| `niche_snapshot` | A niche from one search page: price spread, ratings, review counts, badges, Prime share, Amazon's "bought in past month" floors | $0.003 |
+| `match_product` | Match a product name, UPC/EAN barcode or ASIN to its Amazon listing, with a confidence | $0.003 |
 | `offers_stock` | Offers, buy box, live stock (≤10 ASINs) | $0.0045/item |
 | `best_sellers` | Category rankings | $0.003 |
 | `deals` | Current discounts with filters | $0.003 |
@@ -110,8 +112,10 @@ Streamable HTTP. Send `X-API-KEY` if you have one; omit it to go keyless.
 | `product_demand` | Monthly shopper views of one ASIN per store (weekly data, no free calls) | $0.05 per answer |
 | `watch_product` | Watch a product's price or stock on the user's account; we check it on a schedule and notify them | free to create; each check billed to the account (1 request for price, 2 for stock) |
 | `watch_seller` | Watch a seller's storefront on the user's account: new listings, listings gone, price changes | free to create; each check billed to the account (1 request per 48 listings read) |
-| `list_watches` | The user's watches, seller watches and what fired | **free** |
-| `delete_watch` | Delete a watch or a seller watch | **free** |
+| `guard_listing` | Guard a listing on the user's account: new sellers, Buy Box changes, offers below a MAP, listing edits, unavailability, rating drops, lost badges | free to create; each check billed to the account (about 2 requests) |
+| `watch_rank` | Track where products rank for a keyword on the user's account: organic rank, page, Amazon's Choice | free to create; each check billed to the account (1 request per search page read) |
+| `list_watches` | The user's watches, seller watches, rank watches and what fired | **free** |
+| `delete_watch` | Delete a watch, a seller watch or a rank watch | **free** |
 
 Prefer the batch tools over looping the single-item ones — one round trip
 instead of N, and cheaper per item without an account. The

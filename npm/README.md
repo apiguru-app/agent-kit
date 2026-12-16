@@ -2,9 +2,11 @@
 
 Live Amazon marketplace data for AI agents as MCP tools: product details,
 reviews, keyword search, best-sellers, deals, live offers and stock, and seller
-profiles across 23 country marketplaces, plus weekly shopper-demand data. 19 tools: thirteen data tools with prices and
+profiles across 23 country marketplaces, plus niche snapshots, product matching
+by name or barcode, and weekly shopper-demand data. 23 tools: fifteen data tools with prices and
 retry rules in their descriptions, a free catalogue tool, a free feedback tool and
-four tools that watch a product's price or stock, or a seller's storefront, on the user's account.
+six tools that watch a product's price or stock, guard a listing, track keyword ranks or a
+seller's storefront on the user's account.
 
 ```bash
 npx -y apiguru-mcp

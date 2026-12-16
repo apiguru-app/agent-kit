@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Apiguru Amazon Data API",
-    "version": "1.1.76",
+    "version": "1.1.77",
     "summary": "Real-time structured Amazon marketplace data: product details, reviews, search, best-sellers, deals, seller profiles, and live offers/stock across 23 country marketplaces.",
     "description": "Real-time structured Amazon marketplace data: product details, reviews, search, best-sellers, deals, seller profiles, and live offers/stock across 23 country marketplaces.\n\n## Two ways to call this API\n\n**Humans / existing customers** — send `X-API-KEY` against `https://dash.apiguru.app/api/v1`.\n\n**AI agents** — call `https://agent.apiguru.app/agent/v1` with no credentials at all. You get 3 free calls per 24h, then an HTTP 402 with a `PAYMENT-REQUIRED` challenge you settle in USDC (native USDC on each network; on Base 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913) on Base mainnet (eip155:8453); also Polygon (eip155:137), Arbitrum (eip155:42161) and Avalanche (eip155:43114). No account, no API key, no subscription.\n\nAn MCP server is available at `https://mcp.apiguru.app/mcp`.\n\n## Retry policy\n\nRetry 429, 500, 502, 503 and 504 with backoff -- none of them are billed -- unless the error body says `retryable: false`. A call on a key or a payment that got no answer (a client-side timeout or a dropped connection) may have completed and been billed: do not repeat it automatically; tell the user and retry only if they agree. Allow 60s before treating a slow call as lost. Never retry 400, 401, 402, 403, 404 or 413: the request itself is the problem and repeating it will not change the answer.\n",
     "contact": {
@@ -806,6 +806,477 @@
                     }
                   ],
                   "amazon_request_count": 1,
+                  "request_id": "0f1c2d3e-4a5b-6c7d-8e9f-0a1b2c3d4e5f"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input (bad ASIN format, unknown geo, missing required param), or a page past the last one Amazon serves for a list (`code: page_out_of_range`, with `reachable_pages`). On agent.apiguru.app an `api_key` in the URL is refused the same way (`code: api_key_in_query`): send it as the X-API-KEY header. NOT billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key on the keyed path.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required. On the agent path this carries a PAYMENT-REQUIRED challenge (over MCP: an x402 PaymentRequired tool result, payable in-band via _meta[\"x402/payment\"]). On the keyed path it means the account balance is exhausted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account disabled, or no active subscription plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The ASIN genuinely does not exist on that marketplace. BILLED - the lookup was performed and the bad input was the caller's. Retrying will not help; try a different geo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too many items in a batch request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Per-second rate limit exceeded for the plan (`code: rate_limited`, `Retry-After: 1`). NOT billed. Back off and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error. NOT billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad gateway. NOT billed. Same class as 503: retry with backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporary failure on our side (`code: upstream_unavailable`). NOT billed. Safe and correct to retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Gateway timeout: no answer within 55 s, so agent.apiguru.app stopped the request before it was billed (`code: deadline_exceeded`). NOT billed. Retry once; a batch with fewer items answers sooner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "timeout": {
+            "description": "No response before your own client's deadline, or the connection dropped before the answer arrived. A keyless call without a payment is never billed. On an API key, or with an x402 payment attached, the request may still have completed, and is then billed like any answered call: do not repeat it automatically, ask the user. Some marketplaces answer more slowly than others; allow 60s rather than retrying early (agent.apiguru.app answers a 504 itself at 55 s).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-apiguru-price": {
+          "model": "flat",
+          "priceUsd": "0.003"
+        }
+      }
+    },
+    "/v2/niche": {
+      "get": {
+        "operationId": "niche_snapshot",
+        "summary": "A niche from one search page",
+        "description": "Use to size up a product niche for a keyword before choosing products or a price. Not for one product's record (product_details) or for the rows themselves (search). Reads Amazon's search results for the keyword and returns: total results, organic and sponsored rows, price spread (min, quartiles, median, max), average rating, review-count median and buckets with variants of one product counted once, brand share where Amazon prints brands, Amazon's Choice and Best Seller counts, Prime share, and the sum of Amazon's own \"bought in past month\" floors with how many rows show one, plus the top 10 rows.\n\n**Price:** $0.003 per call.\n\n**Notes:** One search page (up to 48 rows on most marketplaces). With an API key, pages=2 reads two pages for 2 requests (HTTP only). bought_in_past_month.sum_of_floors adds up the rounded floors Amazon prints (\"1K+ bought in past month\"): a lower bound for the rows read, not the niche's sales. Review statistics count a listing family once, because variants share one rating count. brands.available is false where Amazon prints no brand line on most rows. A failed read is an unbilled 503; a keyword with no results is free.",
+        "tags": [
+          "Amazon Data"
+        ],
+        "parameters": [
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": true,
+            "description": "What shoppers type into Amazon's search box, e.g. dog car seat cover.",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "geo",
+            "in": "query",
+            "required": false,
+            "description": "Marketplace country code.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "US",
+                "CA",
+                "DE",
+                "MX",
+                "UK",
+                "FR",
+                "IT",
+                "ES",
+                "AU",
+                "BR",
+                "IN",
+                "JP",
+                "NL",
+                "AE",
+                "PL",
+                "SA",
+                "SG",
+                "SE",
+                "TR",
+                "BE",
+                "IE",
+                "ZA",
+                "EG"
+              ],
+              "default": "US"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "success": true,
+                  "keyword": "cat bed",
+                  "geo": "US",
+                  "currency": "USD",
+                  "pages_read": 1,
+                  "rows_read": 48,
+                  "total_results": 41168,
+                  "organic_rows": 48,
+                  "sponsored_rows": 0,
+                  "price": {
+                    "rows_with_price": 48,
+                    "min": 8.99,
+                    "p25": 19.88,
+                    "median": 23.89,
+                    "p75": 30.49,
+                    "max": 94.98
+                  },
+                  "reviews": {
+                    "families": 42,
+                    "median": 2547,
+                    "share_1000_plus": 0.762
+                  },
+                  "brands": {
+                    "available": false
+                  },
+                  "badges": {
+                    "amazons_choice": 1,
+                    "best_seller": 0
+                  },
+                  "prime_share": 0.958,
+                  "bought_in_past_month": {
+                    "rows_showing": 44,
+                    "sum_of_floors": 208500,
+                    "rows_1000_plus": 41,
+                    "top_listing_floor": 20000
+                  },
+                  "rating": {
+                    "average": 4.44,
+                    "rows_with_rating": 42
+                  },
+                  "billed_requests": 1,
+                  "request_id": "0f1c2d3e-4a5b-6c7d-8e9f-0a1b2c3d4e5f"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad input (bad ASIN format, unknown geo, missing required param), or a page past the last one Amazon serves for a list (`code: page_out_of_range`, with `reachable_pages`). On agent.apiguru.app an `api_key` in the URL is refused the same way (`code: api_key_in_query`): send it as the X-API-KEY header. NOT billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key on the keyed path.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required. On the agent path this carries a PAYMENT-REQUIRED challenge (over MCP: an x402 PaymentRequired tool result, payable in-band via _meta[\"x402/payment\"]). On the keyed path it means the account balance is exhausted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Account disabled, or no active subscription plan.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The ASIN genuinely does not exist on that marketplace. BILLED - the lookup was performed and the bad input was the caller's. Retrying will not help; try a different geo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too many items in a batch request.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Per-second rate limit exceeded for the plan (`code: rate_limited`, `Retry-After: 1`). NOT billed. Back off and retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error. NOT billed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad gateway. NOT billed. Same class as 503: retry with backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporary failure on our side (`code: upstream_unavailable`). NOT billed. Safe and correct to retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Gateway timeout: no answer within 55 s, so agent.apiguru.app stopped the request before it was billed (`code: deadline_exceeded`). NOT billed. Retry once; a batch with fewer items answers sooner.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "timeout": {
+            "description": "No response before your own client's deadline, or the connection dropped before the answer arrived. A keyless call without a payment is never billed. On an API key, or with an x402 payment attached, the request may still have completed, and is then billed like any answered call: do not repeat it automatically, ask the user. Some marketplaces answer more slowly than others; allow 60s rather than retrying early (agent.apiguru.app answers a 504 itself at 55 s).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-apiguru-price": {
+          "model": "flat",
+          "priceUsd": "0.003"
+        }
+      }
+    },
+    "/v2/match": {
+      "get": {
+        "operationId": "match_product",
+        "summary": "Name, barcode or ASIN to its listing",
+        "description": "Use to turn a supplier or catalogue line into an Amazon listing: a product name, a UPC / EAN / GTIN barcode (8, 12, 13 or 14 digits), an ASIN or a product link. Returns the best listing with a 0-1 match_confidence and match_basis (asin, code or title), up to 3 candidates (ASIN, title, brand, price, rating, reviews, search position, bought past month), and status: matched (>= 0.8), review (0.5-0.8: check packs and close variants by eye), weak, not_found or invalid. Then call product_details or offers_stock on the ASIN for price, Buy Box and sellers.\n\n**Price:** $0.003 per call.\n\n**Notes:** With an API key an ASIN or link costs nothing, and a name or barcode costs 1 request only when a listing is found; POST /v2/match with {\"geo\", \"queries\": [...]} matches up to 20 lines in one call (HTTP only). Over x402 each call is one flat price. Barcode search finds the coded product on most lines; multipacks and close variants come back as status review. A failed read is an unbilled 503.",
+        "tags": [
+          "Amazon Data"
+        ],
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "required": true,
+            "description": "A product name, a UPC/EAN/GTIN barcode, an ASIN or an Amazon product link.",
+            "schema": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "description": "Optional: the product's name when query is a barcode, used to check that the listing found is the same product.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "geo",
+            "in": "query",
+            "required": false,
+            "description": "Marketplace country code.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "US",
+                "CA",
+                "DE",
+                "MX",
+                "UK",
+                "FR",
+                "IT",
+                "ES",
+                "AU",
+                "BR",
+                "IN",
+                "JP",
+                "NL",
+                "AE",
+                "PL",
+                "SA",
+                "SG",
+                "SE",
+                "TR",
+                "BE",
+                "IE",
+                "ZA",
+                "EG"
+              ],
+              "default": "US"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                },
+                "example": {
+                  "success": true,
+                  "geo": "US",
+                  "query": "Crayola 64 count crayons",
+                  "input_type": "name",
+                  "status": "matched",
+                  "match_basis": "title",
+                  "match_confidence": 0.82,
+                  "best": {
+                    "asin": "B07KY2HBCM",
+                    "title": "Washable Crayons for Kids 64ct, School Supplies, Amazon Exclusive",
+                    "brand": "Crayola",
+                    "price": 19.99,
+                    "currency": "USD",
+                    "rating": "4.8",
+                    "reviews": 5980,
+                    "url": "https://www.amazon.com/Crayola-Washable-Crayon-Supplies-Exclusive/dp/B07KY2HBCM",
+                    "search_position": 2,
+                    "bought_past_month": "6K+ bought in past month",
+                    "match_confidence": 0.82
+                  },
+                  "candidates": [
+                    {
+                      "asin": "B07KY2HBCM",
+                      "title": "Washable Crayons for Kids 64ct, School Supplies, Amazon Exclusive",
+                      "price": 19.99,
+                      "match_confidence": 0.82
+                    }
+                  ],
+                  "billed": 1,
                   "request_id": "0f1c2d3e-4a5b-6c7d-8e9f-0a1b2c3d4e5f"
                 }
               }

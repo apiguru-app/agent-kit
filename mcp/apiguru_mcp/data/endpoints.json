@@ -2,7 +2,7 @@
   "$comment": "CANONICAL SOURCE OF TRUTH for the Apiguru Agent Kit. openapi.yaml and llms.txt are GENERATED from this file by generate.py - do not hand-edit those. Every field here was derived by reading the live blueprint code under docker-setup/backend/app/blueprints/; the `source` key on each endpoint names the file so drift can be re-checked.",
   "api": {
     "name": "Apiguru Amazon Data API",
-    "version": "1.1.76",
+    "version": "1.1.77",
     "base_url": "https://dash.apiguru.app/api/v1",
     "agent_base_url": "https://agent.apiguru.app/agent/v1",
     "mcp_url": "https://mcp.apiguru.app/mcp",
@@ -506,6 +506,200 @@
         }
       },
       "llms_hint": "`page` up to `metadata.reachable_pages` (Amazon serves 7 at most), `sort_by`, ten filters; `_links.next` is the next page; every row carries its `position` on the page."
+    },
+    {
+      "name": "niche_snapshot",
+      "source": "blueprints/niche_bp.py",
+      "path": "/v2/niche",
+      "method": "GET",
+      "summary": "A niche from one search page",
+      "description": "Use to size up a product niche for a keyword before choosing products or a price. Not for one product's record (product_details) or for the rows themselves (search). Reads Amazon's search results for the keyword and returns: total results, organic and sponsored rows, price spread (min, quartiles, median, max), average rating, review-count median and buckets with variants of one product counted once, brand share where Amazon prints brands, Amazon's Choice and Best Seller counts, Prime share, and the sum of Amazon's own \"bought in past month\" floors with how many rows show one, plus the top 10 rows.",
+      "bazaar_description": "An Amazon niche at a glance for any keyword: price spread, ratings, review counts, badges, Prime share and Amazon's own 'bought in past month' figures summed over the search results. Live, 23 marketplaces.",
+      "price_model": "flat",
+      "price_usd": "0.003",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What shoppers type into Amazon's search box, e.g. dog car seat cover."
+          },
+          "geo": {
+            "type": "string",
+            "enum": [
+              "US",
+              "CA",
+              "DE",
+              "MX",
+              "UK",
+              "FR",
+              "IT",
+              "ES",
+              "AU",
+              "BR",
+              "IN",
+              "JP",
+              "NL",
+              "AE",
+              "PL",
+              "SA",
+              "SG",
+              "SE",
+              "TR",
+              "BE",
+              "IE",
+              "ZA",
+              "EG"
+            ],
+            "default": "US",
+            "description": "Marketplace country code."
+          }
+        },
+        "required": [
+          "keyword"
+        ],
+        "additionalProperties": false
+      },
+      "output_example": {
+        "success": true,
+        "keyword": "cat bed",
+        "geo": "US",
+        "currency": "USD",
+        "pages_read": 1,
+        "rows_read": 48,
+        "total_results": 41168,
+        "organic_rows": 48,
+        "sponsored_rows": 0,
+        "price": {
+          "rows_with_price": 48,
+          "min": 8.99,
+          "p25": 19.88,
+          "median": 23.89,
+          "p75": 30.49,
+          "max": 94.98
+        },
+        "reviews": {
+          "families": 42,
+          "median": 2547,
+          "share_1000_plus": 0.762
+        },
+        "brands": {
+          "available": false
+        },
+        "badges": {
+          "amazons_choice": 1,
+          "best_seller": 0
+        },
+        "prime_share": 0.958,
+        "bought_in_past_month": {
+          "rows_showing": 44,
+          "sum_of_floors": 208500,
+          "rows_1000_plus": 41,
+          "top_listing_floor": 20000
+        },
+        "rating": {
+          "average": 4.44,
+          "rows_with_rating": 42
+        },
+        "billed_requests": 1,
+        "request_id": "0f1c2d3e-4a5b-6c7d-8e9f-0a1b2c3d4e5f"
+      },
+      "notes": "One search page (up to 48 rows on most marketplaces). With an API key, pages=2 reads two pages for 2 requests (HTTP only). bought_in_past_month.sum_of_floors adds up the rounded floors Amazon prints (\"1K+ bought in past month\"): a lower bound for the rows read, not the niche's sales. Review statistics count a listing family once, because variants share one rating count. brands.available is false where Amazon prints no brand line on most rows. A failed read is an unbilled 503; a keyword with no results is free.",
+      "llms_hint": "`keyword`. Badge sums are a floor, not sales."
+    },
+    {
+      "name": "match_product",
+      "source": "blueprints/match_bp.py",
+      "path": "/v2/match",
+      "method": "GET",
+      "summary": "Name, barcode or ASIN to its listing",
+      "description": "Use to turn a supplier or catalogue line into an Amazon listing: a product name, a UPC / EAN / GTIN barcode (8, 12, 13 or 14 digits), an ASIN or a product link. Returns the best listing with a 0-1 match_confidence and match_basis (asin, code or title), up to 3 candidates (ASIN, title, brand, price, rating, reviews, search position, bought past month), and status: matched (>= 0.8), review (0.5-0.8: check packs and close variants by eye), weak, not_found or invalid. Then call product_details or offers_stock on the ASIN for price, Buy Box and sellers.",
+      "bazaar_description": "Find the Amazon listing for a product name, UPC/EAN barcode or ASIN, with a match confidence and up to three candidates. Live, 23 marketplaces.",
+      "price_model": "flat",
+      "price_usd": "0.003",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "description": "A product name, a UPC/EAN/GTIN barcode, an ASIN or an Amazon product link."
+          },
+          "name": {
+            "type": "string",
+            "description": "Optional: the product's name when query is a barcode, used to check that the listing found is the same product."
+          },
+          "geo": {
+            "type": "string",
+            "enum": [
+              "US",
+              "CA",
+              "DE",
+              "MX",
+              "UK",
+              "FR",
+              "IT",
+              "ES",
+              "AU",
+              "BR",
+              "IN",
+              "JP",
+              "NL",
+              "AE",
+              "PL",
+              "SA",
+              "SG",
+              "SE",
+              "TR",
+              "BE",
+              "IE",
+              "ZA",
+              "EG"
+            ],
+            "default": "US",
+            "description": "Marketplace country code."
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "additionalProperties": false
+      },
+      "output_example": {
+        "success": true,
+        "geo": "US",
+        "query": "Crayola 64 count crayons",
+        "input_type": "name",
+        "status": "matched",
+        "match_basis": "title",
+        "match_confidence": 0.82,
+        "best": {
+          "asin": "B07KY2HBCM",
+          "title": "Washable Crayons for Kids 64ct, School Supplies, Amazon Exclusive",
+          "brand": "Crayola",
+          "price": 19.99,
+          "currency": "USD",
+          "rating": "4.8",
+          "reviews": 5980,
+          "url": "https://www.amazon.com/Crayola-Washable-Crayon-Supplies-Exclusive/dp/B07KY2HBCM",
+          "search_position": 2,
+          "bought_past_month": "6K+ bought in past month",
+          "match_confidence": 0.82
+        },
+        "candidates": [
+          {
+            "asin": "B07KY2HBCM",
+            "title": "Washable Crayons for Kids 64ct, School Supplies, Amazon Exclusive",
+            "price": 19.99,
+            "match_confidence": 0.82
+          }
+        ],
+        "billed": 1,
+        "request_id": "0f1c2d3e-4a5b-6c7d-8e9f-0a1b2c3d4e5f"
+      },
+      "notes": "With an API key an ASIN or link costs nothing, and a name or barcode costs 1 request only when a listing is found; POST /v2/match with {\"geo\", \"queries\": [...]} matches up to 20 lines in one call (HTTP only). Over x402 each call is one flat price. Barcode search finds the coded product on most lines; multipacks and close variants come back as status review. A failed read is an unbilled 503.",
+      "llms_hint": "`query`: name, UPC/EAN or ASIN. Check `status`."
     },
     {
       "name": "product_details_batch",

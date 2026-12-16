@@ -231,6 +231,7 @@ def _example_urls(spec):
         "asin": conv["sample_asin"],
         "asins": f"{conv['sample_asin']},B0014C0LUC",
         "query": "wireless+headphones",
+        "keyword": "dog+car+seat+cover",
         "seller_id": conv["sample_seller_id"],
         "seller_ids": conv["sample_seller_id"],
     }
@@ -334,20 +335,17 @@ def build_llms_txt(spec):
         "`X-API-KEY`. Every keyless 402 carries the same as `connect_account`. Only the user can approve; "
         "a script that runs with nobody to approve uses an API key.",
         "- **HTTP, with an API key**: the same URLs with the header `X-API-KEY` (never in the query string).",
-        # The path the first agent-built subscription took (2026-10-16..19):
-        # the agent signed its user up, put the dashboard key in a scheduled
-        # job, and the user picked a plan when the trial ran out.
-        "- **A job that repeats** (watching sellers, prices or rankings on a schedule): use the user's "
-        "account. They sign up at https://dash.apiguru.app/register?utm_source=agent&utm_campaign=llms-txt (free trial requests included) and copy "
-        "the API key from their dashboard; monthly plans from $25 for 10,000 requests "
-        "(https://dash.apiguru.app/pricing) cost less per request than paying per call.",
+        # The path the first agent-built subscription took (2026-10-16..19): the
+        # agent signed its user up and put the dashboard key in a scheduled job.
         # Owner 2026-11-28: monitoring is the lead offer; the checks run on our side.
-        "- **Tell the user when a price, stock or storefront changes**: create a watch on their "
-        "account; we check it on a schedule and email them or call their webhook when it fires. "
-        "MCP: `watch_product`, `watch_seller`, `list_watches`, `delete_watch`. HTTP: "
-        "`POST https://dash.apiguru.app/api/monitoring/v1/alerts` (or `/sellers`) with `X-API-KEY` and "
-        "`{\"asin\", \"alert_type\", \"threshold\", \"check_interval_s\"}`. Creating one is free; each check "
-        "is billed to the account (1 request for price, 2 for stock). Ask the user first.",
+        # 2026-12-16: listing guard and keyword ranks joined (llms.txt stays under 8 KB;
+        # the details are in llms-full).
+        "- **Jobs that repeat, on the user's account** (ask first; each check is billed to it; sign-up: "
+        "https://dash.apiguru.app/register?utm_source=agent&utm_campaign=llms-txt, plans from $25 for 10,000 "
+        "requests): we check and notify the user. MCP: `watch_product` (price, "
+        "stock), `guard_listing` (new sellers, Buy Box, MAP, edits, ratings, badges), `watch_seller`, "
+        "`watch_rank` (keyword rank), `list_watches`, `delete_watch`. HTTP: "
+        "`https://dash.apiguru.app/api/monitoring/v1` with `X-API-KEY`.",
         f"- **Machine-readable**: OpenAPI {api['openapi_url']}; prices and schemas, free: `{root}/.well-known/x402`.",
         "",
         # Kept here, not only in the full guide: skill and MCP catalogues
@@ -795,7 +793,7 @@ def build_llms_full_txt(spec):
         "Simplest: let us run it. With the user's key, `POST https://dash.apiguru.app/api/monitoring/v1/sellers` "
         "with JSON `{\"seller_id\": \"A294P4X9EWVXLJ\", \"geo\": \"US\", \"pages\": 2, "
         "\"check_interval_s\": 21600}` (or the storefront link as `seller_id`). We read the storefront newest "
-        "first, 48 listings per request (`pages` 1-40), on that schedule, and tell the user about new listings, "
+        "first, 48 listings per request (`pages` 1-56), on that schedule, and tell the user about new listings, "
         "listings gone and price changes (`price_change_pct` sets the smallest move) by email, webhook "
         "(type `seller.changed`) or Telegram. The first check records the storefront. Over MCP the same is "
         "`watch_seller`; changes: `GET .../seller-events`. Ask the user first; each page read is billed to "
@@ -836,6 +834,42 @@ def build_llms_full_txt(spec):
         "4. `GET .../alerts` lists the watches with their last price, stock and check time; `GET .../events` "
         "what fired; `DELETE .../alerts/<id>` stops one. `GET https://dash.apiguru.app/api/monitoring/v1` "
         "describes it all, free and without a key.",
+        "",
+        # Owner 2026-12-16, items 4 and 5.
+        "## Recipe: guard a seller's own listing, or track keyword ranks",
+        "",
+        "Both run on the user's account like the watches above (ask first; checks are billed to it).",
+        "",
+        "1. Guard a listing: `POST https://dash.apiguru.app/api/monitoring/v1/guard` with `{\"asin\": "
+        "\"B09DJLW458\", \"geo\": \"US\", \"map_price\": 189, \"check_interval_s\": 21600}` sets up one alert per "
+        "check: `new_seller`, `buybox_change` (Amazon taking the Buy Box, or nobody holding it, included), "
+        "`below_map` (lists each seller below the MAP with the price), `listing_change` (title, main image, "
+        "bullet points, category), `unavailable`, `rating_drop` (`rating_drop` stars, default 0.1, or ratings "
+        "disappearing), `badge_lost`. `types` picks some. A check reads the product page and the New offers once, "
+        "about 2 requests. The first check records the listing. MCP: `guard_listing`.",
+        "2. Track ranks: `POST .../ranks` with `{\"keyword\": \"dog car seat cover\", \"asins\": [\"B0727Y5ZD7\"], "
+        "\"geo\": \"US\", \"pages\": 2, \"check_interval_s\": 86400}`. Each check reads search pages in order, "
+        "1 request per page, and stops when every ASIN is found; it records the organic rank (ads not counted), the "
+        "page and Amazon's Choice for the keyword. Changes (moves of `move_threshold` places, page 1 in or out, "
+        "Amazon's Choice, out of the pages read) come as webhook type `rank.changed` and from `GET .../rank-events`; "
+        "history from `GET .../ranks/<id>/history`. MCP: `watch_rank`.",
+        "",
+        # Owner 2026-12-16, items 6 and 8.
+        "## Recipe: match a supplier list, or serve an affiliate site",
+        "",
+        "1. Catalogue lines to listings: `GET .../v2/match?query=<name, UPC/EAN or ASIN>&geo=US` (MCP "
+        "`match_product`), or with a key `POST https://dash.apiguru.app/api/v1/v2/match` with `{\"geo\": \"US\", "
+        "\"queries\": [\"885909950805\", {\"query\": \"0012345678905\", \"name\": \"Instant Pot Duo 6 qt\"}, "
+        "\"B09DJLW458\"]}` for up to 20 lines. Each line has `status` (matched >= 0.8, review, weak, not_found, "
+        "invalid), `match_confidence`, `best` and up to 3 `candidates`. With a key an ASIN line is free and a name or "
+        "barcode costs 1 request only when a listing is found. Treat `review` as a human check (packs, variants).",
+        "2. Affiliate format: with a key, `POST https://dash.apiguru.app/api/v1/v2/items/get` with `{\"ItemIds\": "
+        "[\"B09DJLW458\"], \"PartnerTag\": \"yourtag-20\", \"Marketplace\": \"www.amazon.com\", \"Resources\": "
+        "[\"ItemInfo.Title\", \"Images.Primary.Large\", \"OffersV2.Listings.Price\"]}` (up to 10 ASINs) and "
+        "`/v2/items/search` with `{\"Keywords\", \"Marketplace\", \"ItemPage\", \"ItemCount\"}` answer in the "
+        "GetItems / SearchItems shape (`ItemsResult.Items` / `SearchResult.Items`, `ItemInfo`, `Images`, `OffersV2`, "
+        "`CustomerReviews`), the tag in every `DetailPageURL`; unknown ASINs come back under `Errors` without failing "
+        "the call. Billed like `/product` (1 request per ASIN) and `/search` (1 per page).",
         "",
         "## Reading list results without drowning in them",
         "",

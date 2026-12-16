@@ -28,6 +28,8 @@ Copy one, change the value at the end, fetch it. Every one of these is a complet
 - https://agent.apiguru.app/agent/v1/v2/product-details/B09DJLW458/US
 - https://agent.apiguru.app/agent/v1/v2/product-reviews/B09DJLW458/US
 - https://agent.apiguru.app/agent/v1/search/wireless+headphones/US
+- https://agent.apiguru.app/agent/v1/v2/niche/dog+car+seat+cover/US
+- https://agent.apiguru.app/agent/v1/v2/match/wireless+headphones/US
 - https://agent.apiguru.app/agent/v1/product/B09DJLW458,B0014C0LUC/US
 - https://agent.apiguru.app/agent/v1/stock/B09DJLW458,B0014C0LUC/US
 - https://agent.apiguru.app/agent/v1/v2/best-sellers?geo=US
@@ -114,6 +116,8 @@ A key is 401 if it is wrong and 402 if the account is out of credit; neither is 
 - `/v2/product-details`: 1 request per call.
 - `/v2/product-reviews`: 1 request per call.
 - `/search`: 1 request per call.
+- `/v2/niche`: 1 request per call.
+- `/v2/match`: 1 request per call.
 - `/product`: 1 request per item in `asins` (max 20).
 - `/stock`: 1 request per item in `asins` (max 10) with up to ten offers, plus 1 for each further page of ten in an item's offer list (`page=1` or `offers_count=winner` keeps an item to one); `check_inventory=true` adds 1 per cart check that reads a quantity (one for `offers_count=winner` or an offer id, one per offer for `all`).
 - `/v2/best-sellers`: 1 request per call.
@@ -191,7 +195,7 @@ Use these to plan a job at zero cost before committing to a paid call:
 
 - [MCP server](https://mcp.apiguru.app/mcp): streamable HTTP, keyless; also installable locally (`uvx apiguru-mcp`). When the free calls run out, a tool returns an x402 PaymentRequired result; an x402-capable MCP client pays it in-band by resending the same call with the payment in `_meta["x402/payment"]`.
 - [MCP server, signed in](https://mcp.apiguru.app/account): OAuth 2.1 for claude.ai, Claude Desktop and ChatGPT connectors; bills your Apiguru account.
-- [OpenAPI spec](https://dash.apiguru.app/openapi.json): full machine-readable schema for all 13 endpoints.
+- [OpenAPI spec](https://dash.apiguru.app/openapi.json): full machine-readable schema for all 15 endpoints.
 - [Keyed REST API](https://dash.apiguru.app/api/v1): for existing customers, `X-API-KEY` header. It returns full answers and ignores `limit`, `compact` and `fields`; send the same key to https://agent.apiguru.app/agent/v1 for those.
 - [Docs](https://github.com/apiguru-app/agent-kit#readme): human documentation.
 
@@ -200,6 +204,8 @@ Use these to plan a job at zero cost before committing to a paid call:
 - **`GET /v2/product-details`** — Full product detail for a single ASIN. Required: `asin`. Price: $0.003 per call. `fields=` returns only the keys you name.
 - **`GET /v2/product-reviews`** — Customer reviews for a single ASIN. Required: `asin`. Price: $0.003 per call. Options: `from_rating`, `to_rating`. `from_rating` / `to_rating` (1-5) pick the star range.
 - **`GET /search`** — Search Amazon products by keyword. Required: `query`. Price: $0.003 per call. Options: `page`, `sort_by`, `category_id`, `min_price`, `max_price`, `product_condition`, `brand`, `seller_id`, `today_deals`, `deal_type`. `page` up to `metadata.reachable_pages` (Amazon serves 7 at most), `sort_by`, ten filters; `_links.next` is the next page; every row carries its `position` on the page.
+- **`GET /v2/niche`** — A niche from one search page. Required: `keyword`. Price: $0.003 per call. `keyword`. Badge sums are a floor, not sales.
+- **`GET /v2/match`** — Name, barcode or ASIN to its listing. Required: `query`. Price: $0.003 per call. Options: `name`. `query`: name, UPC/EAN or ASIN. Check `status`.
 - **`GET /product`** — Product detail for up to 20 ASINs in one call. Required: `asins`. Price: $0.0024 per item (max 20). App record: no best-seller ranks, category path or merchant id (use product_details for those); compact rows carry brand, weight and dimension.
 - **`GET /stock`** — Live offers and inventory for up to 10 ASINs. Required: `asins`. Price: $0.0045 per item (max 10). Options: `check_inventory`, `offers_count`, `condition`, `page`. `check_inventory=true` adds each offer's stock quantity (a billed cart check per offer); `offers_count=winner` keeps only the buy-box offer; on an account the whole offer list is one request per ten offers, and `page=1` returns the first ten for one.
 - **`GET /v2/best-sellers`** — Best-seller rankings for a category. Required: none. Price: $0.003 per call. Options: `category`, `subcategory_code`, `page`. `category` (slug or name), `subcategory_code`, `page` 1-2 (50 rows each).
@@ -219,7 +225,7 @@ Two answer shapes, for history's sake. The v2 endpoints answer `{success, data, 
 
 A daily job that lists each seller's Amazon storefront and reports what changed: new products, products gone, price moves.
 
-Simplest: let us run it. With the user's key, `POST https://dash.apiguru.app/api/monitoring/v1/sellers` with JSON `{"seller_id": "A294P4X9EWVXLJ", "geo": "US", "pages": 2, "check_interval_s": 21600}` (or the storefront link as `seller_id`). We read the storefront newest first, 48 listings per request (`pages` 1-40), on that schedule, and tell the user about new listings, listings gone and price changes (`price_change_pct` sets the smallest move) by email, webhook (type `seller.changed`) or Telegram. The first check records the storefront. Over MCP the same is `watch_seller`; changes: `GET .../seller-events`. Ask the user first; each page read is billed to their account. To build it yourself instead:
+Simplest: let us run it. With the user's key, `POST https://dash.apiguru.app/api/monitoring/v1/sellers` with JSON `{"seller_id": "A294P4X9EWVXLJ", "geo": "US", "pages": 2, "check_interval_s": 21600}` (or the storefront link as `seller_id`). We read the storefront newest first, 48 listings per request (`pages` 1-56), on that schedule, and tell the user about new listings, listings gone and price changes (`price_change_pct` sets the smallest move) by email, webhook (type `seller.changed`) or Telegram. The first check records the storefront. Over MCP the same is `watch_seller`; changes: `GET .../seller-events`. Ask the user first; each page read is billed to their account. To build it yourself instead:
 
 1. Run it on the user's account, not on free calls: a job that repeats needs `X-API-KEY` (or the account connected as above). On a key each page is billed as one request at the plan's rate (https://dash.apiguru.app/pricing).
 2. For each seller id, fetch `https://agent.apiguru.app/agent/v1/v2/seller-products/<seller_id>/<geo>` and follow `_links.next` until there is none (a storefront is served to its last listing, 48 a page). For a store larger than one sort order shows, page `sort_by=NEWEST` as well, as above; dedupe by `asin`.
@@ -236,6 +242,18 @@ Instead of a job of your own that polls, create a watch on the user's account: w
 2. Each check is billed like the matching call: a price or availability alert 1 request, a stock alert 2, every seller's stock about one per seller plus one per ten sellers. Automatic checks stop for the day at the account's daily limit ($1 unless the user changes it: `PUT .../settings` `{"daily_cap_usd": 5}`).
 3. When an alert fires the user gets an email. For your own code, set a webhook: `PUT .../settings` `{"webhook_url": "https://..."}` answers with a signing secret once; every delivery carries `X-Apiguru-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, "<t>." + body)>`. `POST .../webhook/test` sends a test.
 4. `GET .../alerts` lists the watches with their last price, stock and check time; `GET .../events` what fired; `DELETE .../alerts/<id>` stops one. `GET https://dash.apiguru.app/api/monitoring/v1` describes it all, free and without a key.
+
+## Recipe: guard a seller's own listing, or track keyword ranks
+
+Both run on the user's account like the watches above (ask first; checks are billed to it).
+
+1. Guard a listing: `POST https://dash.apiguru.app/api/monitoring/v1/guard` with `{"asin": "B09DJLW458", "geo": "US", "map_price": 189, "check_interval_s": 21600}` sets up one alert per check: `new_seller`, `buybox_change` (Amazon taking the Buy Box, or nobody holding it, included), `below_map` (lists each seller below the MAP with the price), `listing_change` (title, main image, bullet points, category), `unavailable`, `rating_drop` (`rating_drop` stars, default 0.1, or ratings disappearing), `badge_lost`. `types` picks some. A check reads the product page and the New offers once, about 2 requests. The first check records the listing. MCP: `guard_listing`.
+2. Track ranks: `POST .../ranks` with `{"keyword": "dog car seat cover", "asins": ["B0727Y5ZD7"], "geo": "US", "pages": 2, "check_interval_s": 86400}`. Each check reads search pages in order, 1 request per page, and stops when every ASIN is found; it records the organic rank (ads not counted), the page and Amazon's Choice for the keyword. Changes (moves of `move_threshold` places, page 1 in or out, Amazon's Choice, out of the pages read) come as webhook type `rank.changed` and from `GET .../rank-events`; history from `GET .../ranks/<id>/history`. MCP: `watch_rank`.
+
+## Recipe: match a supplier list, or serve an affiliate site
+
+1. Catalogue lines to listings: `GET .../v2/match?query=<name, UPC/EAN or ASIN>&geo=US` (MCP `match_product`), or with a key `POST https://dash.apiguru.app/api/v1/v2/match` with `{"geo": "US", "queries": ["885909950805", {"query": "0012345678905", "name": "Instant Pot Duo 6 qt"}, "B09DJLW458"]}` for up to 20 lines. Each line has `status` (matched >= 0.8, review, weak, not_found, invalid), `match_confidence`, `best` and up to 3 `candidates`. With a key an ASIN line is free and a name or barcode costs 1 request only when a listing is found. Treat `review` as a human check (packs, variants).
+2. Affiliate format: with a key, `POST https://dash.apiguru.app/api/v1/v2/items/get` with `{"ItemIds": ["B09DJLW458"], "PartnerTag": "yourtag-20", "Marketplace": "www.amazon.com", "Resources": ["ItemInfo.Title", "Images.Primary.Large", "OffersV2.Listings.Price"]}` (up to 10 ASINs) and `/v2/items/search` with `{"Keywords", "Marketplace", "ItemPage", "ItemCount"}` answer in the GetItems / SearchItems shape (`ItemsResult.Items` / `SearchResult.Items`, `ItemInfo`, `Images`, `OffersV2`, `CustomerReviews`), the tag in every `DetailPageURL`; unknown ASINs come back under `Errors` without failing the call. Billed like `/product` (1 request per ASIN) and `/search` (1 per page).
 
 ## Reading list results without drowning in them
 

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Apiguru Amazon Data API
-  version: 1.1.76
+  version: 1.1.77
   summary: 'Real-time structured Amazon marketplace data: product details, reviews, search, best-sellers,
     deals, seller profiles, and live offers/stock across 23 country marketplaces.'
   description: 'Real-time structured Amazon marketplace data: product details, reviews, search, best-sellers,
@@ -682,6 +682,245 @@ paths:
                   delivery:
                     free_delivery_date: Thu, Sep 10
                 amazon_request_count: 1
+                request_id: 0f1c2d3e-4a5b-6c7d-8e9f-0a1b2c3d4e5f
+        '400': *id001
+        '401': *id002
+        '402': *id003
+        '403': *id004
+        '404': *id005
+        '413': *id006
+        '429': *id007
+        '500': *id008
+        '502': *id009
+        '503': *id010
+        '504': *id011
+        timeout: *id012
+      x-apiguru-price:
+        model: flat
+        priceUsd: '0.003'
+  /v2/niche:
+    get:
+      operationId: niche_snapshot
+      summary: A niche from one search page
+      description: 'Use to size up a product niche for a keyword before choosing products or a price.
+        Not for one product''s record (product_details) or for the rows themselves (search). Reads Amazon''s
+        search results for the keyword and returns: total results, organic and sponsored rows, price spread
+        (min, quartiles, median, max), average rating, review-count median and buckets with variants of
+        one product counted once, brand share where Amazon prints brands, Amazon''s Choice and Best Seller
+        counts, Prime share, and the sum of Amazon''s own "bought in past month" floors with how many
+        rows show one, plus the top 10 rows.
+
+
+        **Price:** $0.003 per call.
+
+
+        **Notes:** One search page (up to 48 rows on most marketplaces). With an API key, pages=2 reads
+        two pages for 2 requests (HTTP only). bought_in_past_month.sum_of_floors adds up the rounded floors
+        Amazon prints ("1K+ bought in past month"): a lower bound for the rows read, not the niche''s
+        sales. Review statistics count a listing family once, because variants share one rating count.
+        brands.available is false where Amazon prints no brand line on most rows. A failed read is an
+        unbilled 503; a keyword with no results is free.'
+      tags:
+      - Amazon Data
+      parameters:
+      - name: keyword
+        in: query
+        required: true
+        description: What shoppers type into Amazon's search box, e.g. dog car seat cover.
+        schema:
+          type: string
+          minLength: 1
+      - name: geo
+        in: query
+        required: false
+        description: Marketplace country code.
+        schema:
+          type: string
+          enum:
+          - US
+          - CA
+          - DE
+          - MX
+          - UK
+          - FR
+          - IT
+          - ES
+          - AU
+          - BR
+          - IN
+          - JP
+          - NL
+          - AE
+          - PL
+          - SA
+          - SG
+          - SE
+          - TR
+          - BE
+          - IE
+          - ZA
+          - EG
+          default: US
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+              example:
+                success: true
+                keyword: cat bed
+                geo: US
+                currency: USD
+                pages_read: 1
+                rows_read: 48
+                total_results: 41168
+                organic_rows: 48
+                sponsored_rows: 0
+                price:
+                  rows_with_price: 48
+                  min: 8.99
+                  p25: 19.88
+                  median: 23.89
+                  p75: 30.49
+                  max: 94.98
+                reviews:
+                  families: 42
+                  median: 2547
+                  share_1000_plus: 0.762
+                brands:
+                  available: false
+                badges:
+                  amazons_choice: 1
+                  best_seller: 0
+                prime_share: 0.958
+                bought_in_past_month:
+                  rows_showing: 44
+                  sum_of_floors: 208500
+                  rows_1000_plus: 41
+                  top_listing_floor: 20000
+                rating:
+                  average: 4.44
+                  rows_with_rating: 42
+                billed_requests: 1
+                request_id: 0f1c2d3e-4a5b-6c7d-8e9f-0a1b2c3d4e5f
+        '400': *id001
+        '401': *id002
+        '402': *id003
+        '403': *id004
+        '404': *id005
+        '413': *id006
+        '429': *id007
+        '500': *id008
+        '502': *id009
+        '503': *id010
+        '504': *id011
+        timeout: *id012
+      x-apiguru-price:
+        model: flat
+        priceUsd: '0.003'
+  /v2/match:
+    get:
+      operationId: match_product
+      summary: Name, barcode or ASIN to its listing
+      description: 'Use to turn a supplier or catalogue line into an Amazon listing: a product name, a
+        UPC / EAN / GTIN barcode (8, 12, 13 or 14 digits), an ASIN or a product link. Returns the best
+        listing with a 0-1 match_confidence and match_basis (asin, code or title), up to 3 candidates
+        (ASIN, title, brand, price, rating, reviews, search position, bought past month), and status:
+        matched (>= 0.8), review (0.5-0.8: check packs and close variants by eye), weak, not_found or
+        invalid. Then call product_details or offers_stock on the ASIN for price, Buy Box and sellers.
+
+
+        **Price:** $0.003 per call.
+
+
+        **Notes:** With an API key an ASIN or link costs nothing, and a name or barcode costs 1 request
+        only when a listing is found; POST /v2/match with {"geo", "queries": [...]} matches up to 20 lines
+        in one call (HTTP only). Over x402 each call is one flat price. Barcode search finds the coded
+        product on most lines; multipacks and close variants come back as status review. A failed read
+        is an unbilled 503.'
+      tags:
+      - Amazon Data
+      parameters:
+      - name: query
+        in: query
+        required: true
+        description: A product name, a UPC/EAN/GTIN barcode, an ASIN or an Amazon product link.
+        schema:
+          type: string
+          minLength: 1
+      - name: name
+        in: query
+        required: false
+        description: 'Optional: the product''s name when query is a barcode, used to check that the listing
+          found is the same product.'
+        schema:
+          type: string
+      - name: geo
+        in: query
+        required: false
+        description: Marketplace country code.
+        schema:
+          type: string
+          enum:
+          - US
+          - CA
+          - DE
+          - MX
+          - UK
+          - FR
+          - IT
+          - ES
+          - AU
+          - BR
+          - IN
+          - JP
+          - NL
+          - AE
+          - PL
+          - SA
+          - SG
+          - SE
+          - TR
+          - BE
+          - IE
+          - ZA
+          - EG
+          default: US
+      responses:
+        '200':
+          description: Success.
+          content:
+            application/json:
+              schema:
+                type: object
+              example:
+                success: true
+                geo: US
+                query: Crayola 64 count crayons
+                input_type: name
+                status: matched
+                match_basis: title
+                match_confidence: 0.82
+                best:
+                  asin: B07KY2HBCM
+                  title: Washable Crayons for Kids 64ct, School Supplies, Amazon Exclusive
+                  brand: Crayola
+                  price: 19.99
+                  currency: USD
+                  rating: '4.8'
+                  reviews: 5980
+                  url: https://www.amazon.com/Crayola-Washable-Crayon-Supplies-Exclusive/dp/B07KY2HBCM
+                  search_position: 2
+                  bought_past_month: 6K+ bought in past month
+                  match_confidence: 0.82
+                candidates:
+                - asin: B07KY2HBCM
+                  title: Washable Crayons for Kids 64ct, School Supplies, Amazon Exclusive
+                  price: 19.99
+                  match_confidence: 0.82
+                billed: 1
                 request_id: 0f1c2d3e-4a5b-6c7d-8e9f-0a1b2c3d4e5f
         '400': *id001
         '401': *id002

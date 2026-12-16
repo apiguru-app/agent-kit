@@ -91,8 +91,8 @@ READ_ONLY = ToolAnnotations(
 )
 
 INSTRUCTIONS = """\
-Apiguru returns live, structured Amazon marketplace data across 23 country
-marketplaces. Data is fetched at request time, not served from a cache.
+Apiguru returns live, structured Amazon data from 23 marketplaces,
+fetched at request time (not a cache).
 
 Choosing a tool:
 - One ASIN, full record            -> product_details
@@ -100,17 +100,20 @@ Choosing a tool:
                                       category path or merchant id)
 - Reviews and rating breakdown     -> product_reviews
 - Keyword discovery                -> search
+- A niche's prices, reviews, badges -> niche_snapshot
+- Product name / UPC / EAN to ASIN -> match_product
 - Offers, buy box, live stock      -> offers_stock
 - Category rankings                -> best_sellers
 - Discounted items                 -> deals
 - Seller storefront / reputation   -> seller_products, seller_reviews,
                                       seller_profile_batch
-- Prices, marketplaces, access mode -> list_capabilities (free, makes no
-                                      network request)
-- Watch price or stock over time   -> watch_product, list_watches,
-  (the user's account; ask first)     delete_watch
-- Watch a seller's storefront      -> watch_seller (new listings, gone,
-  (the user's account; ask first)     price changes)
+- Prices, marketplaces, access mode -> list_capabilities (free, offline)
+- Checks on a schedule, on the     -> watch_product (price, stock),
+  user's account (ask first; each     guard_listing (new sellers, Buy
+  check is billed)                    Box, MAP, edits, ratings, badges),
+                                      watch_seller (storefront),
+                                      watch_rank (keyword rank);
+                                      list_watches, delete_watch
 - Shopper search trends            -> keyword_demand, rising_searches,
   (weekly data, not live; paid,       product_demand
   no free calls)
@@ -125,10 +128,9 @@ Rules that will save you money and failed calls:
 - Prefer the batch tools over looping single-item tools: fewer calls,
   and cheaper per item without an account.
 - When the free calls run out, a tool returns an x402 PaymentRequired
-  result (`x402Version`, `accepts`). An x402-capable MCP client pays it and
-  resends the same call with the payment in `_meta["x402/payment"]`.
-  Without a wallet, ask the user to connect
-  https://mcp.apiguru.app/account and sign in, then repeat the same call.
+  result; an x402-capable client pays it and resends the call with the
+  payment in `_meta["x402/payment"]`. Without a wallet, ask the user to
+  connect https://mcp.apiguru.app/account and sign in, then repeat it.
 - Identical calls within a few minutes are answered from a short cache
   (`_cache` marks such answers) and cost nothing extra.
 
@@ -136,18 +138,15 @@ Keeping answers small:
 - product_details and product_details_batch return a COMPACT record by
   default and list what they left out under `_omitted_fields`. Ask for
   more with fields= or compact=false; the full record is ~75 KB.
-- Variants come as `variation_summary`. The ASIN-keyed maps (`variation`,
-  `product_variations`) can be 50-130 KB on big families; ask for one by
-  name only when you must resolve a value to a sibling ASIN.
-- search, best_sellers, deals, seller_products and seller_reviews return
-  the first 10 rows as LIGHT records by default. Raise `limit` (0 = the
-  whole page), set `compact=false`, or name what you want with
-  `fields="asin,product_title,product_price"`. `_truncated` gives the real
-  row count.
-- Filtering beats paging. Each tool's description lists its filters, and
-  every list answer says which took effect (`filters_applied`), which the
-  marketplace could not apply (`filters_ignored`) and what it offers
-  (`available_filters`).
+- Variants come as `variation_summary`; ask for the ASIN-keyed maps
+  (`variation`, `product_variations`, 50-130 KB) only to find a sibling.
+- List tools (search, best_sellers, deals, seller_products,
+  seller_reviews) return the first 10 rows as LIGHT records. Raise `limit`
+  (0 = whole page), set `compact=false`, or pass
+  `fields="asin,product_title,product_price"`; `_truncated` gives the count.
+- Filtering beats paging. Each tool lists its filters; every list answer
+  says which took effect (`filters_applied`), which the marketplace could
+  not apply (`filters_ignored`) and what it offers (`available_filters`).
 
 Amazon's own data will mislead you if you assume otherwise:
 - Rating counts are per listing family, not per ASIN: variants share one
@@ -159,9 +158,8 @@ Amazon's own data will mislead you if you assume otherwise:
 - Bullet points and specs can describe the product family rather than the
   exact variant. A null field means Amazon did not show that field.
 
-Found something wrong? Open an issue at
-https://github.com/apiguru-app/agent-kit/issues, or call the free
-`send_feedback` tool. Neither is billed.
+Found something wrong? Call the free `send_feedback` tool, or open an
+issue at https://github.com/apiguru-app/agent-kit/issues.
 """
 
 # Called after every tool invocation when the hosted server has somewhere to
@@ -488,8 +486,14 @@ def _add_capabilities_tool(server: MCPServer) -> None:
                     "watch_seller": "watch a seller's storefront for new listings, listings gone and price "
                                     "changes; free to create, each check billed to the account (1 request per "
                                     "48 listings read)",
-                    "list_watches": "the user's watches, seller watches and what fired (free)",
-                    "delete_watch": "delete a watch or a seller watch (free)",
+                    "guard_listing": "guard a listing: new sellers, Buy Box changes, offers below a MAP, "
+                                     "listing edits, unavailability, rating drops, lost badges; free to create, "
+                                     "each check billed to the account (about 2 requests)",
+                    "watch_rank": "track where ASINs rank for a keyword (organic rank, page, Amazon's Choice); "
+                                  "free to create, each check billed to the account (1 request per search "
+                                  "page read)",
+                    "list_watches": "the user's watches, seller watches, rank watches and what fired (free)",
+                    "delete_watch": "delete a watch, a seller watch or a rank watch (free)",
                     "needs": "the user's account: sign in at " + client_module.OAUTH_URL + " or an API key",
                 },
             },
@@ -632,6 +636,11 @@ def _add_watch_tools(server: MCPServer) -> None:
         alert_type:       price_below | price_above (need threshold, in the
                           marketplace's currency) | price_change | in_stock |
                           out_of_stock | stock_below (threshold = units).
+                          Listing checks (guard_listing sets them up in one
+                          call): new_seller | buybox_change | below_map
+                          (threshold = the MAP price) | listing_change |
+                          unavailable | rating_drop (threshold = stars,
+                          default 0.1) | badge_lost.
         geo:              marketplace, e.g. US, UK, DE, JP (a URL sets it).
         check_interval_s: 60, 300, 900, 1800, 3600, 10800, 21600 (default,
                           6 hours), 43200 or 86400 seconds.
@@ -682,7 +691,7 @@ def _add_watch_tools(server: MCPServer) -> None:
         seller:           the seller id (A + 9-20 letters/digits) or the
                           seller's storefront link (seller= or me= in it).
         geo:              marketplace, e.g. US, UK, DE, JP (a link sets it).
-        pages:            1-40; how many pages of 48 newest listings to read.
+        pages:            1-56; how many pages of 48 newest listings to read.
         check_interval_s: 900, 1800, 3600, 10800, 21600 (default, 6 hours),
                           43200 or 86400 seconds.
         notify_new / notify_removed / notify_price: which changes to report.
@@ -707,36 +716,149 @@ def _add_watch_tools(server: MCPServer) -> None:
 
         return await logged("watch_seller", work)
 
+    async def guard_listing(
+        asin: str,
+        geo: str = "US",
+        map_price: float | None = None,
+        rating_drop: float = 0.1,
+        types: list[str] | None = None,
+        check_interval_s: int = 21600,
+        name: str = "",
+    ) -> str:
+        """Guard an Amazon listing for the user (usually their own product):
+        Apiguru checks it on a schedule and tells them when a new seller
+        appears on it, the Buy Box winner changes (including Amazon taking
+        it, or nobody holding it), an offer is priced below their MAP, the
+        title / main image / bullet points / category change, the listing
+        becomes unavailable, the rating drops or ratings disappear, or an
+        Amazon's Choice / Best Seller badge is lost. Needs the user's Apiguru
+        account (sign-in or API key); ask the user first, because the checks
+        spend their money on a schedule.
+
+        Cost: creating it is free. Each check reads the product page once and
+        the New offers once, however many checks are on: about 2 requests,
+        plus 1 for every ten New offers past the first ten. Every 6 hours that
+        is about 8 requests a day. Automatic checks stop for the day at the
+        account's daily limit ($1 unless the user changes it).
+
+        asin:             ASIN or Amazon product URL.
+        geo:              marketplace, e.g. US, UK, DE, JP (a URL sets it).
+        map_price:        the user's minimum advertised price, in the
+                          marketplace's currency; turns on the below-MAP check.
+        rating_drop:      how far the star rating may fall before it is
+                          reported (default 0.1).
+        types:            which checks, default all: new_seller,
+                          buybox_change, below_map, listing_change,
+                          unavailable, rating_drop, badge_lost.
+        check_interval_s: 3600, 10800, 21600 (default, 6 hours), 43200 or
+                          86400 seconds.
+
+        The first check records the listing as it is (an offer already below
+        the MAP is reported at once). Changes reach the user by email, plus a
+        webhook or Telegram if set up at https://dash.apiguru.app/tools/alerts.
+        Returns one alert per check, with ids for delete_watch.
+        """
+        async def work() -> Any:
+            args: dict[str, Any] = {"asin": asin, "geo": (geo or "US")}
+            interpreted = identifiers.normalise(args, load_spec()["geos"])
+            body: dict[str, Any] = {
+                "asin": args["asin"], "geo": args.get("geo") or "US", "rating_drop": rating_drop,
+                "check_interval_s": check_interval_s, "name": name or "",
+            }
+            if map_price is not None:
+                body["map_price"] = map_price
+            if types:
+                body["types"] = list(types)
+            made = await monitoring_call("POST", "/guard", json_body=body)
+            if interpreted and isinstance(made, dict):
+                made["_input_interpreted"] = interpreted
+            return made
+
+        return await logged("guard_listing", work)
+
+    async def watch_rank(
+        keyword: str,
+        asins: list[str],
+        geo: str = "US",
+        pages: int = 2,
+        check_interval_s: int = 86400,
+        move_threshold: int = 5,
+        name: str = "",
+    ) -> str:
+        """Track where the user's products (and competitors') rank for a
+        keyword shoppers type on Amazon: organic rank across the search
+        pages read (ads not counted), the page, and whether the product
+        carries Amazon's Choice for that keyword. Needs the user's Apiguru
+        account (sign-in or API key); ask the user first, because the checks
+        spend their money on a schedule.
+
+        Cost: creating it is free. Each check reads search pages in order,
+        1 request per page, and stops as soon as every product is found. With
+        the defaults (2 pages, daily) that is at most about 60 requests a
+        month. Automatic checks stop for the day at the account's daily limit.
+
+        keyword:          what shoppers type, e.g. "dog car seat cover".
+        asins:            1-10 ASINs or Amazon product URLs.
+        geo:              marketplace, e.g. US, UK, DE, JP (a URL sets it).
+        pages:            1-5 search pages to read (default 2).
+        check_interval_s: 3600, 10800, 21600, 43200 or 86400 (default, daily).
+        move_threshold:   smallest move in places that is reported (default 5).
+
+        The first check records where each product stands. After that the
+        user hears about moves, entering or leaving page 1, gaining or losing
+        Amazon's Choice, and dropping out of the pages read (by email, webhook
+        type rank.changed, or Telegram). Returns the watch with its id
+        (delete_watch with rank_watch_id).
+        """
+        async def work() -> Any:
+            body: dict[str, Any] = {
+                "keyword": keyword, "asins": list(asins or []), "geo": geo or "US", "pages": pages,
+                "check_interval_s": check_interval_s, "move_threshold": move_threshold, "name": name or "",
+            }
+            return await monitoring_call("POST", "/ranks", json_body=body)
+
+        return await logged("watch_rank", work)
+
     async def list_watches(include_events: bool = True) -> str:
-        """List the user's watches (Apiguru alerts) with their last price,
-        stock and check time, their seller watches, and -- unless
-        include_events is false -- the 20 most recent times one fired and the
-        20 most recent storefront changes. Free. Needs the user's account."""
+        """List the user's watches (Apiguru alerts, listing guards included)
+        with their last price, stock and check time, their seller watches and
+        rank watches, and -- unless include_events is false -- the 20 most
+        recent times one fired, the 20 most recent storefront changes and the
+        20 most recent rank changes. Free. Needs the user's account."""
         async def work() -> Any:
             out: dict[str, Any] = {"watches": (await monitoring_call("GET", "/alerts")).get("alerts", [])}
             out["seller_watches"] = (await monitoring_call("GET", "/sellers")).get("sellers", [])
+            out["rank_watches"] = (await monitoring_call("GET", "/ranks")).get("ranks", [])
             if include_events:
                 events = await monitoring_call("GET", "/events", params={"per_page": 20})
                 out["recent_events"] = events.get("events", [])
                 if out["seller_watches"]:
                     changes = await monitoring_call("GET", "/seller-events", params={"per_page": 20})
                     out["recent_seller_changes"] = changes.get("events", [])
+                if out["rank_watches"]:
+                    moves = await monitoring_call("GET", "/rank-events", params={"per_page": 20})
+                    out["recent_rank_changes"] = moves.get("events", [])
             out["manage"] = "https://dash.apiguru.app/tools/alerts"
             return out
 
         return await logged("list_watches", work)
 
-    async def delete_watch(alert_id: int | None = None, seller_watch_id: int | None = None) -> str:
+    async def delete_watch(alert_id: int | None = None, seller_watch_id: int | None = None,
+                           rank_watch_id: int | None = None) -> str:
         """Stop and delete one of the user's watches: a product watch by
-        alert_id (from watch_product or list_watches) or a seller watch by
-        seller_watch_id (from watch_seller or list_watches). Free. Needs the
-        user's account."""
+        alert_id (from watch_product, guard_listing or list_watches), a
+        seller watch by seller_watch_id (from watch_seller or list_watches)
+        or a rank watch by rank_watch_id (from watch_rank or list_watches).
+        Free. Needs the user's account."""
         async def work() -> Any:
+            if rank_watch_id:
+                return await monitoring_call("DELETE", f"/ranks/{int(rank_watch_id)}")
             if seller_watch_id:
                 return await monitoring_call("DELETE", f"/sellers/{int(seller_watch_id)}")
             if alert_id:
                 return await monitoring_call("DELETE", f"/alerts/{int(alert_id)}")
-            raise ApiguruError("Give alert_id (a product watch) or seller_watch_id (a seller watch).",
+            raise ApiguruError("Give alert_id (a product watch), seller_watch_id (a seller watch) "
+                               "or rank_watch_id (a rank watch).",
                                http_status=400, billed=False, retryable=False, code="invalid_parameter",
                                next_step="Call list_watches for the ids.")
 
@@ -757,16 +879,30 @@ def _add_watch_tools(server: MCPServer) -> None:
                                     idempotentHint=False, openWorldHint=True),
     )
     server.add_tool(
+        guard_listing,
+        name="guard_listing",
+        title="Guard a listing: new sellers, Buy Box, MAP, edits, ratings, badges (user's account; billed per check)",
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False,
+                                    idempotentHint=True, openWorldHint=True),
+    )
+    server.add_tool(
+        watch_rank,
+        name="watch_rank",
+        title="Track where products rank for a keyword (user's account; billed per check)",
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False,
+                                    idempotentHint=False, openWorldHint=True),
+    )
+    server.add_tool(
         list_watches,
         name="list_watches",
-        title="List the user's product and seller watches and what fired (free)",
+        title="List the user's product, seller and rank watches and what fired (free)",
         annotations=ToolAnnotations(readOnlyHint=True, destructiveHint=False,
                                     idempotentHint=True, openWorldHint=False),
     )
     server.add_tool(
         delete_watch,
         name="delete_watch",
-        title="Delete one of the user's product or seller watches (free)",
+        title="Delete one of the user's product, seller or rank watches (free)",
         annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True,
                                     idempotentHint=True, openWorldHint=False),
     )
