@@ -1028,7 +1028,9 @@ def build_llms_full_txt(spec):
         "`is_best_seller` are conveniences derived from it. Note the shape "
         "differs by endpoint for historical reasons: `/search` rows carry a "
         "list of label strings, `/v2/product-details` carries an object of "
-        "booleans. Check the type before indexing it.",
+        "booleans. Check the type before indexing it. A `/search` row with "
+        "the Best Seller badge also names the badge's category in "
+        "`best_seller_category` (\"USB Cables\"); it is null on other rows.",
         "",
         "`customers_say` is Amazon's AI summary of the reviews, with per-aspect "
         "sentiment and mention counts. It is null when Amazon shows no summary "

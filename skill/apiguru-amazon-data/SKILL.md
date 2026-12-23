@@ -205,7 +205,9 @@ otherwise:
 
 `badges` is the source of truth for Amazon's Choice / Best Seller / Overall
 Pick (Amazon renamed that slot to "Overall Pick"); `is_amazon_choice` and
-`is_best_seller` are derived from it.
+`is_best_seller` are derived from it. A row with the Best Seller badge also
+names the badge's category in `best_seller_category` ("USB Cables"); it is
+null on other rows.
 
 ## Error handling — which failures cost money
 
@@ -285,7 +287,7 @@ it local, make it a controlled deployment step rather than a fetch on every
 launch:
 
 ```bash
-python -m venv ~/.venvs/apiguru && ~/.venvs/apiguru/bin/pip install "apiguru-mcp==1.1.77"
+python -m venv ~/.venvs/apiguru && ~/.venvs/apiguru/bin/pip install "apiguru-mcp==1.1.78"
 # then point the client at the binary you just reviewed and installed:
 #   "command": "/home/you/.venvs/apiguru/bin/apiguru-mcp"
 ```
@@ -302,10 +304,10 @@ from a compromised publisher account or registry.
 
 ```json
 { "mcpServers": { "apiguru": { "command": "uvx",
-  "args": ["apiguru-mcp==1.1.77"] } } }
+  "args": ["apiguru-mcp==1.1.78"] } } }
 ```
 
-or, with Node instead of Python, `"command": "npx", "args": ["apiguru-mcp@1.1.77"]`.
+or, with Node instead of Python, `"command": "npx", "args": ["apiguru-mcp@1.1.78"]`.
 
 Whichever you choose:
 

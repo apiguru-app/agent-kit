@@ -353,7 +353,8 @@ COMPACT_LIST_FIELDS: tuple[str, ...] = (
     # search rows say which currency their prices are in (2026-10-02)
     "currency",
     "product_star_rating", "product_num_ratings",
-    "sales_volume", "is_prime", "is_sponsored", "badges", "promotion",
+    # the Best Seller badge's category (2026-12-23): null, so dropped, on rows without it
+    "sales_volume", "is_prime", "is_sponsored", "badges", "best_seller_category", "promotion",
     "product_stock_message", "delivery_date",
     # `details_url` is added per row by the gateway's link augmentation and is
     # how an agent walks from a search hit to the full record. The light
@@ -409,7 +410,9 @@ LIST_NOTES: dict[str, tuple[str, ...]] = {
         "the ASIN is the variant's. The URL slug usually shows which variant "
         "it really is; product_details on that ASIN is authoritative.",
         "`badges` is the source of truth for Amazon's Choice / Best Seller / "
-        "Overall Pick; `is_amazon_choice` and `is_best_seller` derive from it.",
+        "Overall Pick; `is_amazon_choice` and `is_best_seller` derive from it. "
+        "`best_seller_category` names the Best Seller badge's category (\"USB Cables\"); "
+        "null on rows without that badge.",
         "`filters_applied` / `filters_ignored` say which filters took effect on "
         "this marketplace and why one could not; `available_filters` lists the "
         "condition and deal refinements it offers. Page with `page` up to "

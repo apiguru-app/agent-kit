@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Apiguru Amazon Data API
-  version: 1.1.77
+  version: 1.1.78
   summary: 'Real-time structured Amazon marketplace data: product details, reviews, search, best-sellers,
     deals, seller profiles, and live offers/stock across 23 country marketplaces.'
   description: 'Real-time structured Amazon marketplace data: product details, reviews, search, best-sellers,
@@ -491,9 +491,11 @@ paths:
         was sent). A BEST_SELLERS ordering is Amazon''s query-scoped popularity, not a category rank:
         a row''s `badges` / `is_best_seller` are what the result card showed for this query, and an ASIN
         that is #1 in its subcategory can carry no badge here while product_details reports best_seller=true
-        with the rank. For a rank claim, use product_details or best_sellers. An empty `products` list
-        is served as success only when Amazon itself reports 0 results (metadata.total is 0 and `hint`
-        says so). Anything else that is not a usable result is an unbilled, retryable 503 with code upstream_unavailable.'
+        with the rank. `best_seller_category` is the category that card''s Best Seller badge names ("USB
+        Cables"), in the marketplace''s own wording, and null on a row without the badge. For a rank claim,
+        use product_details or best_sellers. An empty `products` list is served as success only when Amazon
+        itself reports 0 results (metadata.total is 0 and `hint` says so). Anything else that is not a
+        usable result is an unbilled, retryable 503 with code upstream_unavailable.'
       tags:
       - Amazon Data
       parameters:
