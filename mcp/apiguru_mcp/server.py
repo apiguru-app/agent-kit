@@ -40,6 +40,7 @@ from .client import (
     ApiguruError,
     GITHUB_ISSUES,
     FEEDBACK_WALL,
+    account_call,
     monitoring_call,
     post_feedback,
     access_mode_sync,
@@ -108,6 +109,9 @@ Choosing a tool:
 - Seller storefront / reputation   -> seller_products, seller_reviews,
                                       seller_profile_batch
 - Prices, marketplaces, access mode -> list_capabilities (free, offline)
+- US products by sales, size, age  -> find_products (free)   } on the
+- Amazon fees, profit, ROI (US)    -> check_profit           } user's
+- A product's past prices          -> price_history (free)   } account
 - Checks on a schedule, on the     -> watch_product (price, stock),
   user's account (ask first; each     guard_listing (new sellers, Buy
   check is billed)                    Box, MAP, edits, ratings, badges),
@@ -125,14 +129,12 @@ Rules that will save you money and failed calls:
 - Every error is a JSON document with http_status, billed, retryable and
   next_step. Retry only when retryable is true. A 404 IS billed; a 503 is
   not.
-- Prefer the batch tools over looping single-item tools: fewer calls,
-  and cheaper per item without an account.
+- Prefer batch tools over loops: fewer calls, cheaper per item.
 - When the free calls run out, a tool returns an x402 PaymentRequired
   result; an x402-capable client pays it and resends the call with the
   payment in `_meta["x402/payment"]`. Without a wallet, ask the user to
   connect https://mcp.apiguru.app/account and sign in, then repeat it.
-- Identical calls within a few minutes are answered from a short cache
-  (`_cache` marks such answers) and cost nothing extra.
+- Identical calls within minutes come from a cache (`_cache`), free.
 
 Keeping answers small:
 - product_details and product_details_batch return a COMPACT record by
@@ -149,14 +151,14 @@ Keeping answers small:
   not apply (`filters_ignored`) and what it offers (`available_filters`).
 
 Amazon's own data will mislead you if you assume otherwise:
-- Rating counts are per listing family, not per ASIN: variants share one
-  review pool. Never read a count as "this variant has that many reviews".
+- Rating counts are per listing family, not per ASIN: variants share
+  one review pool.
 - A search row's title can be the parent's. When the exact variant
   matters, call product_details on that ASIN.
 - `badges` is the source of truth for Amazon's Choice / Best Seller /
   Overall Pick.
-- Bullet points and specs can describe the product family rather than the
-  exact variant. A null field means Amazon did not show that field.
+- Bullets and specs can describe the family, not the exact variant. A
+  null field means Amazon did not show it.
 
 Found something wrong? Call the free `send_feedback` tool, or open an
 issue at https://github.com/apiguru-app/agent-kit/issues.
@@ -346,6 +348,7 @@ def build_server(**server_kwargs: Any) -> MCPServer:
 
     _add_capabilities_tool(server)
     _add_feedback_tool(server)
+    _add_research_tools(server)
     _add_watch_tools(server)
     return server
 
@@ -584,6 +587,165 @@ def _add_feedback_tool(server: MCPServer) -> None:
             openWorldHint=True,
         ),
     )
+
+
+def _add_research_tools(server: MCPServer) -> None:
+    """Product research on the user's account (2026-12-25): the dashboard's
+    Product Finder, the scanner's profit check and the recorded prices."""
+
+    async def logged(tool: str, work: Callable[[], Awaitable[Any]]) -> str:
+        started = time.monotonic()
+        outcome: dict[str, Any] = {"tool": tool, "ok": False, "http_status": None, "cached": False}
+        try:
+            result = await work()
+            outcome["ok"] = True
+            return json.dumps(result, indent=2)
+        except ApiguruError as exc:
+            outcome["http_status"] = exc.http_status
+            outcome["error"] = str(exc.detail.get("error", ""))[:200]
+            raise
+        finally:
+            outcome["duration_ms"] = int((time.monotonic() - started) * 1000)
+            _log_usage(outcome)
+
+    async def find_products(
+        words: str = "",
+        department: str = "",
+        price_min: float | None = None,
+        price_max: float | None = None,
+        bought_min: int | None = None,
+        bought_max: int | None = None,
+        reviews_min: int | None = None,
+        reviews_max: int | None = None,
+        rating_min: float | None = None,
+        rating_max: float | None = None,
+        launched_months: int | None = None,
+        standard_size: bool = False,
+        in_stock: bool = True,
+        sort: str = "bought",
+        page: int = 1,
+        limit: int = 20,
+    ) -> str:
+        """Find Amazon US products by how much they sell, their price, reviews,
+        size and launch date, among more than a million products that show
+        "bought in past month". Use for product research; for what a shopper sees
+        for a keyword use search. Free, with a daily limit; needs the user's
+        Apiguru account (sign-in or API key).
+
+        words:           words the title or brand must hold; -word excludes one.
+        department:      Amazon department name, e.g. "Pet Supplies".
+        price_min/max:   US dollars.
+        bought_min/max:  units "bought in past month" (Amazon's own floor).
+        reviews_min/max: number of ratings. bought_min=500 with
+                         reviews_max=100 finds demand with little competition.
+        rating_min/max:  stars, 0-5. rating_max=3.9 finds products to improve.
+        launched_months: launched in the last N months (known for part of them).
+        standard_size:   only products in Amazon's standard size tiers.
+        in_stock:        leave out products seen sold out (default true).
+        sort:            bought (default), price_low, price_high, reviews_low,
+                         reviews_high, rating or newest.
+        page:            1-10, 50 products each. limit: rows returned, 1-50.
+
+        Each row has the price with the day it was read, its 30-day range where
+        known, size, weight and launch date. `bought_month` says which month the
+        sales label is from. Follow up with check_profit.
+        """
+        async def work() -> Any:
+            params: dict[str, Any] = {"sort": sort or "bought", "page": page}
+            for key, value in (("words", (words or "").strip()), ("price_min", price_min), ("price_max", price_max),
+                               ("bought_min", bought_min), ("bought_max", bought_max), ("reviews_min", reviews_min),
+                               ("reviews_max", reviews_max), ("rating_min", rating_min), ("rating_max", rating_max),
+                               ("launched_months", launched_months)):
+                if value not in (None, ""):
+                    params[key] = value
+            if standard_size:
+                params["standard_size"] = "true"
+            if in_stock:
+                params["in_stock"] = "true"
+            if (department or "").strip():
+                menu = await account_call("GET", "/v2/product-finder/menu", what="Finding products")
+                names = {d["name"]: d["id"] for d in menu["data"]["departments"]}
+                wanted = department.strip().lower()
+                hits = [n for n in names if n.lower() == wanted] or [n for n in names if wanted in n.lower()]
+                if len(hits) != 1:
+                    raise ApiguruError(f"Unknown or ambiguous department {department!r}.", http_status=400, billed=False,
+                                       retryable=False, code="invalid_parameter",
+                                       next_step="Use one of: " + "; ".join(sorted(hits or names)) + ".")
+                params["department"] = names[hits[0]]
+            answer = await account_call("GET", "/v2/product-finder", params=params, what="Finding products")
+            data = answer["data"]
+            rows = data.get("products") or []
+            data["products"] = [{k: v for k, v in r.items() if v not in (None, False) and k != "photo"}
+                                for r in rows[:max(1, min(int(limit or 20), 50))]]
+            if len(rows) > len(data["products"]):
+                data["_truncated"] = f"{len(data['products'])} of {len(rows)} rows of this page; raise limit for the rest."
+            return answer
+
+        return await logged("find_products", work)
+
+    async def check_profit(
+        items: list[dict[str, Any]],
+        extra_cost: float = 0.0,
+        shipped_by: str = "amazon",
+        shipping_cost: float = 0.0,
+    ) -> str:
+        """Work out what a seller earns per unit on Amazon US: the live price
+        minus Amazon's referral and fulfilment fees, then profit, return on cost
+        (roi_percent) and margin. For 1-20 products. Needs the user's Apiguru
+        account (sign-in or API key).
+
+        Cost: 1 request per product, like product_details_batch.
+
+        items:         [{"asin": "B09DJLW458", "cost": 6.5}, ...]. cost is the
+                       user's unit cost in US dollars; without it the answer
+                       gives the fees and what is left after them. Optional per
+                       item: price (instead of the live one), weight_lb, and
+                       size_in ([length, width, height] of the packed box).
+        extra_cost:    other cost per unit, e.g. freight and prep.
+        shipped_by:    amazon (default) or seller, with shipping_cost per order.
+
+        Each row has a `status`: ok, no_price, needs_weight (send weight_lb),
+        not_found or unavailable (retry, not billed). `estimate_notes` lists
+        what was assumed: pass it on to the user. Advertising, storage, returns
+        and tax are not included.
+        """
+        async def work() -> Any:
+            rows = []
+            for item in items or []:
+                args: dict[str, Any] = {"asin": str((item or {}).get("asin") or ""), "geo": "US"}
+                identifiers.normalise(args, load_spec()["geos"])
+                rows.append({**item, "asin": args["asin"]})
+            return await account_call("POST", "/v2/profit", what="The profit check", json_body={
+                "items": rows, "extra_cost": extra_cost, "shipped_by": shipped_by or "amazon", "shipping_cost": shipping_cost})
+
+        return await logged("check_profit", work)
+
+    async def price_history(asin: str, geo: str = "US") -> str:
+        """The prices Apiguru recorded for a product, one a day, with the
+        lowest, highest, median and latest. Free, with a daily limit; needs the
+        user's Apiguru account (sign-in or API key).
+
+        Use to tell whether today's price is a good one. Not every product is
+        covered and days are missing: a product without at least five recorded
+        days answers no_history. For the price right now use product_details;
+        to follow a product from today on use watch_product.
+
+        asin: ASIN or Amazon product URL. geo: marketplace (a URL sets it).
+        """
+        async def work() -> Any:
+            args: dict[str, Any] = {"asin": asin, "geo": (geo or "US")}
+            identifiers.normalise(args, load_spec()["geos"])
+            return await account_call("GET", "/v2/price-history", what="Price history",
+                                      params={"asin": args["asin"], "geo": args.get("geo") or "US"})
+
+        return await logged("price_history", work)
+
+    server.add_tool(find_products, name="find_products", annotations=READ_ONLY,
+                    title="Find Amazon US products by sales, price, reviews, size and launch date (user's account; free)")
+    server.add_tool(check_profit, name="check_profit", annotations=READ_ONLY,
+                    title="Amazon US fees, profit and ROI per unit (user's account; 1 request per product)")
+    server.add_tool(price_history, name="price_history", annotations=READ_ONLY,
+                    title="Recorded daily prices of a product (user's account; free)")
 
 
 def _add_watch_tools(server: MCPServer) -> None:

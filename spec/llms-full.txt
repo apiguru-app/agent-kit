@@ -250,6 +250,14 @@ Both run on the user's account like the watches above (ask first; checks are bil
 1. Guard a listing: `POST https://dash.apiguru.app/api/monitoring/v1/guard` with `{"asin": "B09DJLW458", "geo": "US", "map_price": 189, "check_interval_s": 21600}` sets up one alert per check: `new_seller`, `buybox_change` (Amazon taking the Buy Box, or nobody holding it, included), `below_map` (lists each seller below the MAP with the price), `listing_change` (title, main image, bullet points, category), `unavailable`, `rating_drop` (`rating_drop` stars, default 0.1, or ratings disappearing), `badge_lost`. `types` picks some. A check reads the product page and the New offers once, about 2 requests. The first check records the listing. MCP: `guard_listing`.
 2. Track ranks: `POST .../ranks` with `{"keyword": "dog car seat cover", "asins": ["B0727Y5ZD7"], "geo": "US", "pages": 2, "check_interval_s": 86400}`. Each check reads search pages in order, 1 request per page, and stops when every ASIN is found; it records the organic rank (ads not counted), the page and Amazon's Choice for the keyword. Changes (moves of `move_threshold` places, page 1 in or out, Amazon's Choice, out of the pages read) come as webhook type `rank.changed` and from `GET .../rank-events`; history from `GET .../ranks/<id>/history`. MCP: `watch_rank`.
 
+## Recipe: find products to sell on Amazon US
+
+On the user's account (MCP `/account` or an API key as `X-API-KEY` at `https://dash.apiguru.app/api/v1`):
+
+1. MCP `find_products`: products by "bought in past month", price, reviews, size and launch date. Free, with a daily limit. `bought_min=500` with `reviews_max=100` finds demand with little competition.
+2. MCP `check_profit`, or `POST .../v2/profit` with `{"items": [{"asin": "B09DJLW458", "cost": 6.5}], "extra_cost": 1}` (1-20 products, 1 request each): the live price minus Amazon's referral and fulfilment fees, then profit, `roi_percent` and margin. `price`, `weight_lb` and `size_in` override what the listing shows; `estimate_notes` lists what was assumed.
+3. MCP `price_history`, or `GET .../v2/price-history?asin=B09DJLW458&geo=US`: the daily prices recorded for a product, with lowest, highest and median. Free, with a daily limit; `no_history` when it was not recorded on at least five days.
+
 ## Recipe: match a supplier list, or serve an affiliate site
 
 1. Catalogue lines to listings: `GET .../v2/match?query=<name, UPC/EAN or ASIN>&geo=US` (MCP `match_product`), or with a key `POST https://dash.apiguru.app/api/v1/v2/match` with `{"geo": "US", "queries": ["885909950805", {"query": "0012345678905", "name": "Instant Pot Duo 6 qt"}, "B09DJLW458"]}` for up to 20 lines. Each line has `status` (matched >= 0.8, review, weak, not_found, invalid), `match_confidence`, `best` and up to 3 `candidates`. With a key an ASIN line is free and a name or barcode costs 1 request only when a listing is found. Treat `review` as a human check (packs, variants).

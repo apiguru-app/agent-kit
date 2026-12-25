@@ -31,7 +31,7 @@ uvx apiguru-mcp
 ```
 
 No Python or uv on the machine? `npx -y apiguru-mcp` (Node 18+) runs a stdio
-bridge to the hosted server with the same 23 tools; see `../npm/README.md`.
+bridge to the hosted server with the same 26 tools; see `../npm/README.md`.
 
 ### Claude Code
 
@@ -110,6 +110,9 @@ Streamable HTTP. Send `X-API-KEY` if you have one; omit it to go keyless.
 | `keyword_demand` | Weekly shopper searches for a keyword, trend, related keywords (weekly data, no free calls) | $0.05 per answer |
 | `rising_searches` | The keywords rising fastest among shoppers (weekly data, no free calls) | $0.05 per answer |
 | `product_demand` | Monthly shopper views of one ASIN per store (weekly data, no free calls) | $0.05 per answer |
+| `find_products` | Amazon US products by monthly sales floor, price, reviews, size and launch date (user's account) | **free**, daily limit |
+| `check_profit` | Amazon US fees, profit and return per unit for up to 20 products (user's account) | 1 request per product, billed to the account |
+| `price_history` | The daily prices recorded for a product, with lowest, highest and median (user's account) | **free**, daily limit |
 | `watch_product` | Watch a product's price or stock on the user's account; we check it on a schedule and notify them | free to create; each check billed to the account (1 request for price, 2 for stock) |
 | `watch_seller` | Watch a seller's storefront on the user's account: new listings, listings gone, price changes | free to create; each check billed to the account (1 request per 48 listings read) |
 | `guard_listing` | Guard a listing on the user's account: new sellers, Buy Box changes, offers below a MAP, listing edits, unavailability, rating drops, lost badges | free to create; each check billed to the account (about 2 requests) |

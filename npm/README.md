@@ -3,8 +3,9 @@
 Live Amazon marketplace data for AI agents as MCP tools: product details,
 reviews, keyword search, best-sellers, deals, live offers and stock, and seller
 profiles across 23 country marketplaces, plus niche snapshots, product matching
-by name or barcode, and weekly shopper-demand data. 23 tools: fifteen data tools with prices and
-retry rules in their descriptions, a free catalogue tool, a free feedback tool and
+by name or barcode, and weekly shopper-demand data. 26 tools: fifteen data tools with prices and
+retry rules in their descriptions, a free catalogue tool, a free feedback tool, three research
+tools on the user's account (find products by sales, check profit after Amazon's fees, past prices) and
 six tools that watch a product's price or stock, guard a listing, track keyword ranks or a
 seller's storefront on the user's account.
 

@@ -854,6 +854,21 @@ def build_llms_full_txt(spec):
         "Amazon's Choice, out of the pages read) come as webhook type `rank.changed` and from `GET .../rank-events`; "
         "history from `GET .../ranks/<id>/history`. MCP: `watch_rank`.",
         "",
+        # Owner 2026-12-25, item 3 (and 6).
+        "## Recipe: find products to sell on Amazon US",
+        "",
+        "On the user's account (MCP `/account` or an API key as `X-API-KEY` at `https://dash.apiguru.app/api/v1`):",
+        "",
+        "1. MCP `find_products`: products by \"bought in past month\", price, reviews, size and launch date. Free, with "
+        "a daily limit. `bought_min=500` with `reviews_max=100` finds demand with little competition.",
+        "2. MCP `check_profit`, or `POST .../v2/profit` with `{\"items\": [{\"asin\": \"B09DJLW458\", \"cost\": 6.5}], "
+        "\"extra_cost\": 1}` (1-20 products, 1 request each): the live price minus Amazon's referral and fulfilment "
+        "fees, then profit, `roi_percent` and margin. `price`, `weight_lb` and `size_in` override what the listing "
+        "shows; `estimate_notes` lists what was assumed.",
+        "3. MCP `price_history`, or `GET .../v2/price-history?asin=B09DJLW458&geo=US`: the daily prices recorded for a "
+        "product, with lowest, highest and median. Free, with a daily limit; `no_history` when it was not recorded "
+        "on at least five days.",
+        "",
         # Owner 2026-12-16, items 6 and 8.
         "## Recipe: match a supplier list, or serve an affiliate site",
         "",

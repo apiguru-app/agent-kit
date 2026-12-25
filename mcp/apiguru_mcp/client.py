@@ -709,6 +709,46 @@ async def _fetch(
     return Fetched(payload, receipt)
 
 
+# --- free and per-product tools that exist only on an account ---------------
+
+async def account_call(method: str, path: str, *, params: dict[str, Any] | None = None,
+                       json_body: Any = None, what: str = "This tool") -> Any:
+    """One call to the data API with the caller's key, for the tools that have
+    no keyless price (find_products, check_profit, price_history)."""
+    api_key = await resolve_api_key()
+    if not api_key:
+        raise ApiguruError(
+            f"{what} needs an Apiguru account.", http_status=401, billed=False, retryable=False, code="needs_account",
+            next_step=(f"Ask the user to connect {OAUTH_URL} and sign in, or to sign up at {SIGNUP_URL} "
+                       "and give you their API key (X-API-KEY)."))
+    headers = {"User-Agent": USER_AGENT, "Accept": "application/json", "X-API-KEY": api_key}
+    if os.environ.get("APIGURU_API_INTERNAL_URL", "").strip() and not os.environ.get("APIGURU_BASE_URL"):
+        headers["X-Apiguru-Via"] = "mcp-hosted"
+    client_ip = request_client_ip.get()
+    if client_ip:
+        headers["X-Forwarded-For"] = client_ip
+    async with httpx.AsyncClient(timeout=TIMEOUT, transport=transport, follow_redirects=False) as client:
+        try:
+            response = await client.request(method, _base_url(True) + path, params=params, json=json_body, headers=headers)
+        except httpx.HTTPError as exc:
+            raise ApiguruError(f"Could not reach the API{exception_text(exc, 'account') or '.'}", billed=False,
+                               retryable=True, next_step="Retry in a minute.") from exc
+    try:
+        body: Any = response.json()
+    except ValueError:
+        body = {}
+    if response.status_code == 402:
+        raise _account_payment_required(body, response.text)
+    if response.status_code >= 400:
+        detail = body if isinstance(body, dict) else {}
+        raise ApiguruError(
+            str(detail.get("error") or f"The API returned HTTP {response.status_code}."),
+            http_status=response.status_code, billed=False,
+            retryable=bool(detail.get("retryable", response.status_code >= 500)),
+            next_step=detail.get("next_step") or None, code=detail.get("code"))
+    return body
+
+
 # --- watches (the account's alerts) ----------------------------------------
 
 MONITORING_PATH = "/api/monitoring/v1"
