@@ -9,6 +9,7 @@ discovery metadata -- is derived from it so the four can never drift apart.
 Usage:  python agent-kit/spec/generate.py
 """
 
+import importlib.util
 import json
 import pathlib
 import re
@@ -29,6 +30,19 @@ def load():
 # --------------------------------------------------------------------------
 # pricing
 # --------------------------------------------------------------------------
+
+def _load_keyed_cost():
+    """keyed_cost() from the MCP package, which must carry it itself to be
+    self-contained. Loaded by path: importing the package needs the MCP SDK."""
+    path = SPEC_DIR.parent / "mcp" / "apiguru_mcp" / "spec.py"
+    module_spec = importlib.util.spec_from_file_location("_apiguru_mcp_spec", path)
+    module = importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(module)
+    return module.keyed_cost
+
+
+keyed_cost = _load_keyed_cost()
+
 
 def price_label(ep):
     """Human/agent-readable price for one endpoint."""
@@ -106,7 +120,8 @@ def build_openapi(spec):
             "summary": ep["summary"],
             "description": (
                 f"{ep['description']}\n\n"
-                f"**Price:** {price_label(ep)}.{free_note(ep)}\n\n"
+                f"**Price without an account (x402):** {price_label(ep)}.{free_note(ep)} "
+                f"**On an API key or sign-in:** {keyed_cost(ep, detail=False)}.\n\n"
                 f"**Notes:** {ep.get('notes', '-')}"
             ),
             "tags": ["Amazon Data"],
@@ -299,7 +314,7 @@ def build_llms_txt(spec):
         f"curl '{api['agent_base_url']}/v2/product-details/{conventions['sample_asin']}/US'",
         "```",
         "",
-        "No headers, no signup. Put the required value in the path (several agent fetchers drop "
+        "Put the required value in the path (several agent fetchers drop "
         "query strings); an Amazon product URL works in place of an ASIN. Every answer is JSON "
         "and starts with `_links` to the next useful call.",
         "",
@@ -312,20 +327,23 @@ def build_llms_txt(spec):
         "",
         "## What each call answers",
         "",
+        _llms_price_note(spec),
+        "",
     ]
     for ep in spec["endpoints"]:
         # The parameter that changes what a call returns, named here: an
         # agent reading only this file could not learn that /stock returns a
         # stock number at all (2026-10-11).
         hint = f" {ep['llms_hint']}" if ep.get("llms_hint") else ""
-        lines.append(f"- `{ep['path']}` ({ep['name']}): {ep['summary']}. {price_label(ep)}.{free_note(ep)}{hint}")
+        lines.append(f"- `{ep['path']}` ({ep['name']}): {ep['summary']}. "
+                     f"{re.sub(r' per call$| .max [0-9]+.$', '', price_label(ep))}.{free_note(ep)}{hint}")
     lines += [
         "",
         "## Ways in",
         "",
-        f"- **MCP** (Claude, ChatGPT, Cursor, Codex, ...): `{api['mcp_url']}`, keyless. When the free calls "
+        f"- **MCP** (Claude, ChatGPT, Cursor, Codex): `{api['mcp_url']}`, keyless. When the free calls "
         "run out a tool returns an x402 PaymentRequired result that an x402-capable MCP client pays in-band "
-        f"(`_meta[\"x402/payment\"]`). To bill an Apiguru account instead, connect `{api['mcp_account_url']}` "
+        f"(`_meta[\"x402/payment\"]`). To use an Apiguru account, connect `{api['mcp_account_url']}` "
         "and sign in.",
         "- **HTTP, no account**: the URLs above. After the free calls, a 402 carries an x402 challenge "
         "(`PAYMENT-REQUIRED` header) that any x402 client pays and retries.",
@@ -334,7 +352,7 @@ def build_llms_txt(spec):
         f"`{api['agent_base_url']}/device/token` with the `device_code`, then send the `access_token` as "
         "`X-API-KEY`. Every keyless 402 carries the same as `connect_account`. Only the user can approve; "
         "a script that runs with nobody to approve uses an API key.",
-        "- **HTTP, with an API key**: the same URLs with the header `X-API-KEY` (never in the query string).",
+        "- **HTTP, with an API key**: the same URLs with the header `X-API-KEY`.",
         # The path the first agent-built subscription took (2026-10-16..19): the
         # agent signed its user up and put the dashboard key in a scheduled job.
         # Owner 2026-11-28: monitoring is the lead offer; the checks run on our side.
@@ -353,29 +371,32 @@ def build_llms_txt(spec):
         # machine (ClawHub SkillSpector, 2026-09-04 and 2026-09-30).
         "## Cost, keys and consent",
         "",
-        "- Calls cost money after the free ones. Do not pay, or use a user's API key, without the user's "
-        f"consent; agree a budget and set a spend cap in your x402 client. One call costs at most {_usd(dearest)}.",
-        "- Connecting the user's account bills it once they approve: say what it is for before you show "
-        "them the link, and keep the `access_token` like a password.",
-        "- An API key goes only in the `X-API-KEY` header: never in a URL, a log, a file, or back to the user. "
-        "On a key every answer says what it cost and what is left (`X-Billed-Requests`, `X-Balance-USD`).",
+        # 2026-12-25: an agent given a key with free trial requests quoted x402
+        # dollars and asked for a spending limit before its first call.
+        "- A key or account sign-in the user gave you for a task is consent to use that account's free trial "
+        "requests, or requests included in its plan, for that task. Start without quoting dollars or asking "
+        "for a limit.",
+        "- Trial requests go first. Count requests, not dollars: answers carry "
+        "`X-Trial-Requests-Remaining` or `X-Included-Requests-Remaining` while they last.",
+        "- Ask first before paid usage (neither header shows any left, or the job needs more), before a job "
+        "over about 50 requests, and before creating repeating checks or watches.",
+        "- Without an account: never pay by x402 without the user's consent and a spend cap. "
+        f"One call costs at most {_usd(dearest)}.",
+        "- Never look for or use a key the user did not hand over. A key or `access_token` goes only in the "
+        "`X-API-KEY` header: never in a URL, a log, a file, or back to the user. Say what a sign-in link is "
+        "for before you show it.",
         "- Every error is JSON with `http_status`, `billed`, `retryable` and `next_step`; retry only when "
-        "`retryable` is true. A 404 (not on that marketplace) is billed; 400s and 5xx are not; a 402 means "
-        "pay, send a key, or sign in.",
+        "`retryable` is true. A 404 (not on that marketplace) is billed; 400s and 5xx are not.",
         "- A timeout on an API key or with a payment attached may still have been billed: do not repeat it "
-        "automatically, ask first. Answers are fetched live from Amazon; allow 60 s (past 55 s the gateway "
-        "answers 504 `deadline_exceeded` itself, not billed).",
-        "- Prefer the batch endpoints over loops: fewer calls, and cheaper per item without a key. The "
-        "`/product` record has no best-seller ranks, category path or merchant id; use "
-        "`/v2/product-details` when you need those.",
+        "automatically, ask first. Allow 60 s.",
+        "- Prefer the batch endpoints over loops.",
         "- Only `agent.apiguru.app`, `mcp.apiguru.app` and `dash.apiguru.app` are involved; none of them "
         "redirects elsewhere.",
         "",
         "## More",
         "",
-        f"- Full guide: {root}/llms-full.txt -- paying step by step in Python and TypeScript, clients that lose "
-        "query strings or only follow seen URLs, reading large answers, what Amazon's own data gets wrong, "
-        "every error code.",
+        f"- Full guide: {root}/llms-full.txt -- paying in Python and TypeScript, clients that lose query "
+        "strings or only follow seen URLs, large answers, what Amazon's data gets wrong.",
         "- Found something wrong? `POST https://dash.apiguru.app/api/v1/feedback` with "
         "`{\"message\": \"...\"}` -- free, no key -- or https://github.com/apiguru-app/agent-kit/issues. "
         "The wall is public: send only what the user agreed to, never keys or personal data.",
@@ -386,26 +407,34 @@ def build_llms_txt(spec):
 
 def _keyed_cost_lines(endpoints):
     """Requests per call on a key, one bullet per endpoint, from the spec."""
-    lines = []
-    for ep in endpoints:
-        if ep.get("count_param"):
-            cost = f"1 request per item in `{ep['count_param']}` (max {ep['max_items']})"
-        elif ep.get("keyed_requests"):
-            cost = f"{ep['keyed_requests']} requests per answer"
-            if ep["input_schema"].get("required"):
-                cost += ", 1 for a 404 (the data holds nothing for the input)"
-        else:
-            cost = "1 request per call"
-        if ep["name"] == "offers_stock":
-            # A page of ten offers is a request (2026-11-16: the pages of a
-            # long list now all arrive, so a 35-offer listing is 4, where
-            # this line said 1 per item).
-            cost += (" with up to ten offers, plus 1 for each further page of ten in an item's offer list "
-                     "(`page=1` or `offers_count=winner` keeps an item to one); `check_inventory=true` adds 1 "
-                     "per cart check that reads a quantity (one for `offers_count=winner` or an offer id, one "
-                     "per offer for `all`)")
-        lines.append(f"- `{ep['path']}`: {cost}.")
-    return lines
+    return [f"- `{ep['path']}`: {keyed_cost(ep)}." for ep in endpoints]
+
+
+def _llms_price_note(spec):
+    """One line above the llms.txt price list: whose prices these are, and the
+    same calls counted in requests."""
+    per_item = [f"`{ep['path']}`" for ep in spec["endpoints"] if ep.get("count_param")]
+    demand = {ep["keyed_requests"] for ep in spec["endpoints"] if ep.get("keyed_requests")}
+    return ("Prices are per call **without an account** (x402). A key or sign-in is counted in requests instead: "
+            f"1 per call, 1 per item for {', '.join(per_item)} (`/stock` can add more), "
+            f"{'/'.join(str(n) for n in sorted(demand))} per `/v2/demand` answer.")
+
+
+# The consent rules in full, for llms-full.txt and the skill's cost reference.
+# llms.txt and SKILL.md say the same in their own words.
+ACCOUNT_CONSENT = [
+    "- A key or account sign-in the user gave you for a task is consent to use that account's free trial "
+    "requests, or the requests included in its plan, for that task. Start without quoting dollars or "
+    "asking for a limit.",
+    "- Trial requests are used first. Count in requests, not dollars. Each answer on a key carries "
+    "`X-Trial-Requests-Remaining` or `X-Included-Requests-Remaining` while they last; over MCP, `_usage` "
+    "in the answer has the same counts.",
+    "- Ask the user first before paid usage (no trial or plan requests left, or the job needs more than is "
+    "left), before a job over about 50 requests, and before creating repeating checks or watches.",
+    "- Never look for or use a key the user did not hand over, never log it or repeat it back, and never "
+    "automatically repeat a call on a key that timed out: it may have been billed.",
+    "- Without an account, never pay by x402 without the user's consent and a spend cap.",
+]
 
 
 def build_llms_full_txt(spec):
@@ -635,8 +664,13 @@ def build_llms_full_txt(spec):
         # Keyed callers had no way to budget a job or see what was left
         # (2026-10-11 review): the USD prices above are the x402 ones, and a
         # key is billed in requests at the account's plan rate.
+        "**When to ask the user.**",
+        "",
+        *ACCOUNT_CONSENT,
+        "",
         "**What a call costs on a key.** The account is billed in requests at its plan's rate "
-        f"({api['base_url'].rsplit('/api', 1)[0]}/pricing), not at the x402 prices above:",
+        f"({api['base_url'].rsplit('/api', 1)[0]}/pricing), not at the x402 dollar prices, which are for "
+        "calls without an account:",
         "",
         *_keyed_cost_lines(endpoints),
         "",
@@ -649,7 +683,7 @@ def build_llms_full_txt(spec):
         "for a catalogue that needs those, call `/v2/product-details` per ASIN. The key goes in the "
         "header only; `?api_key=` in a URL is refused with a free 400 `api_key_in_query`.",
         "",
-        "## What it costs and how you pay",
+        "## What it costs without an account, and how you pay",
         "",
         f"- **{free['probes_per_client']} free calls** per client per "
         f"{free['window_hours']}h, so you can check this API fits your task "
@@ -752,6 +786,9 @@ def build_llms_full_txt(spec):
         "",
         "## Endpoints",
         "",
+        "Dollar prices are for calls without an account (x402). On an API key or an account sign-in the "
+        "cost in requests applies instead.",
+        "",
     ]
 
     for ep in spec["endpoints"]:
@@ -765,7 +802,8 @@ def build_llms_full_txt(spec):
         hint = f" {ep['llms_hint']}" if ep.get("llms_hint") else ""
         lines.append(
             f"- **`GET {ep['path']}`** — {ep['summary']}. "
-            f"Required: {req}. Price: {price_label(ep)}.{free_note(ep)}{options}{hint}"
+            f"Required: {req}. Price without an account: {price_label(ep)}.{free_note(ep)} "
+            f"On a key: {keyed_cost(ep, detail=False)}.{options}{hint}"
         )
 
     lines += [
@@ -862,7 +900,7 @@ def build_llms_full_txt(spec):
         "1. MCP `find_products`: products by \"bought in past month\", price, reviews, size and launch date. Free, with "
         "a daily limit. `bought_min=500` with `reviews_max=100` finds demand with little competition.",
         "2. MCP `check_profit`, or `POST .../v2/profit` with `{\"items\": [{\"asin\": \"B09DJLW458\", \"cost\": 6.5}], "
-        "\"extra_cost\": 1}` (1-20 products, 1 request each): the live price minus Amazon's referral and fulfilment "
+        "\"extra_cost\": 1}` (1-20 products, 1 request each, free trial requests first): the live price minus Amazon's referral and fulfilment "
         "fees, then profit, `roi_percent` and margin. `price`, `weight_lb` and `size_in` override what the listing "
         "shows; `estimate_notes` lists what was assumed.",
         "3. MCP `price_history`, or `GET .../v2/price-history?asin=B09DJLW458&geo=US`: the daily prices recorded for a "
@@ -1148,7 +1186,8 @@ def build_endpoints_md(spec):
             "",
             ep["description"],
             "",
-            f"**Price:** {price_label(ep)}",
+            f"**Price without an account (x402):** {price_label(ep)}. "
+            f"**On an API key:** {keyed_cost(ep, detail=False)}.",
             "",
             "| Parameter | Type | Required | Notes |",
             "|---|---|---|---|",
@@ -1192,10 +1231,13 @@ def build_errors_md(spec):
         "",
         "## Prices",
         "",
-        "| Endpoint | Price |",
-        "|---|---|",
+        "The dollar price is for calls without an account (x402). An API key or an account",
+        "sign-in is counted in requests instead, and the dollar column does not apply to it.",
+        "",
+        "| Endpoint | Without an account (x402) | On an API key or sign-in |",
+        "|---|---|---|",
     ]
-    lines += [f"| `{ep['path']}` | {price_label(ep)} |" for ep in spec["endpoints"]]
+    lines += [f"| `{ep['path']}` | {price_label(ep)} | {keyed_cost(ep)} |" for ep in spec["endpoints"]]
 
     lines += [
         "",
@@ -1205,6 +1247,10 @@ def build_errors_md(spec):
         "Prefer them for more than one item, except that the `/product` record has",
         "no best-seller ranks, category path or merchant id: for those, call",
         "`/v2/product-details` per ASIN.",
+        "",
+        "## Using the user's account",
+        "",
+        *ACCOUNT_CONSENT,
         "",
         "## What each status means, and whether it costs money",
         "",

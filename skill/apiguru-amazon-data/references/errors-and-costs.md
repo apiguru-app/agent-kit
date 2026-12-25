@@ -4,23 +4,26 @@ Generated from the API spec - do not edit by hand.
 
 ## Prices
 
-| Endpoint | Price |
-|---|---|
-| `/v2/product-details` | $0.003 per call |
-| `/v2/product-reviews` | $0.003 per call |
-| `/search` | $0.003 per call |
-| `/v2/niche` | $0.003 per call |
-| `/v2/match` | $0.003 per call |
-| `/product` | $0.0024 per item (max 20) |
-| `/stock` | $0.0045 per item (max 10) |
-| `/v2/best-sellers` | $0.003 per call |
-| `/v2/deals` | $0.003 per call |
-| `/seller-profile` | $0.0036 per item (max 10) |
-| `/v2/seller-products` | $0.003 per call |
-| `/v2/seller-reviews` | $0.003 per call |
-| `/v2/demand/keyword` | $0.05 per answer |
-| `/v2/demand/trending` | $0.05 per answer |
-| `/v2/demand/product` | $0.05 per answer |
+The dollar price is for calls without an account (x402). An API key or an account
+sign-in is counted in requests instead, and the dollar column does not apply to it.
+
+| Endpoint | Without an account (x402) | On an API key or sign-in |
+|---|---|---|
+| `/v2/product-details` | $0.003 per call | 1 request per call |
+| `/v2/product-reviews` | $0.003 per call | 1 request per call |
+| `/search` | $0.003 per call | 1 request per call |
+| `/v2/niche` | $0.003 per call | 1 request per call |
+| `/v2/match` | $0.003 per call | 1 request per call |
+| `/product` | $0.0024 per item (max 20) | 1 request per item in `asins` (max 20) |
+| `/stock` | $0.0045 per item (max 10) | 1 request per item in `asins` (max 10) with up to ten offers, plus 1 for each further page of ten in an item's offer list (`page=1` or `offers_count=winner` keeps an item to one); `check_inventory=true` adds 1 per cart check that reads a quantity (one for `offers_count=winner` or an offer id, one per offer for `all`) |
+| `/v2/best-sellers` | $0.003 per call | 1 request per call |
+| `/v2/deals` | $0.003 per call | 1 request per call |
+| `/seller-profile` | $0.0036 per item (max 10) | 1 request per item in `seller_ids` (max 10) |
+| `/v2/seller-products` | $0.003 per call | 1 request per call |
+| `/v2/seller-reviews` | $0.003 per call | 1 request per call |
+| `/v2/demand/keyword` | $0.05 per answer | 10 requests per answer, 1 for a 404 (the data holds nothing for the input) |
+| `/v2/demand/trending` | $0.05 per answer | 10 requests per answer |
+| `/v2/demand/product` | $0.05 per answer | 10 requests per answer, 1 for a 404 (the data holds nothing for the input) |
 
 Batch endpoints are billed per item. Without a key they are cheaper per item
 than the single-item equivalents; on a key a `/product` ASIN costs the same
@@ -28,6 +31,14 @@ one request as `/v2/product-details`, so the batch saves calls, not money.
 Prefer them for more than one item, except that the `/product` record has
 no best-seller ranks, category path or merchant id: for those, call
 `/v2/product-details` per ASIN.
+
+## Using the user's account
+
+- A key or account sign-in the user gave you for a task is consent to use that account's free trial requests, or the requests included in its plan, for that task. Start without quoting dollars or asking for a limit.
+- Trial requests are used first. Count in requests, not dollars. Each answer on a key carries `X-Trial-Requests-Remaining` or `X-Included-Requests-Remaining` while they last; over MCP, `_usage` in the answer has the same counts.
+- Ask the user first before paid usage (no trial or plan requests left, or the job needs more than is left), before a job over about 50 requests, and before creating repeating checks or watches.
+- Never look for or use a key the user did not hand over, never log it or repeat it back, and never automatically repeat a call on a key that timed out: it may have been billed.
+- Without an account, never pay by x402 without the user's consent and a spend cap.
 
 ## What each status means, and whether it costs money
 

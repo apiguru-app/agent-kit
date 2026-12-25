@@ -12,8 +12,9 @@ Every request is pinned to one of those origins and redirects away from it are
 refused, so an API key cannot be carried to a third host by a redirect.
 
 A keyed call goes to the same gateway as a keyless one, so --limit, --compact
-and --fields shape it the same way. It bills the key's account (the answer's
-X-Billed-Requests and X-Balance-USD say how much), never the free probes.
+and --fields shape it the same way. It uses the key's account, free trial
+requests first, never the free probes; the script prints what each call cost
+and how many trial or plan requests are left.
 
 This script never pays. A 402 is reported and the script exits; it contains
 no wallet, no x402 client and no automatic retry with payment. Whether to
@@ -93,7 +94,7 @@ GITHUB_ISSUES = "https://github.com/apiguru-app/agent-kit/issues"
 # Kept in step with the kit's release by spec/generate.py. It goes into the
 # User-Agent and into every feedback entry, so a report can be read against
 # the skill text that produced it.
-SKILL_VERSION = "1.1.79"
+SKILL_VERSION = "1.1.80"
 USER_AGENT = f"apiguru-skill-probe/{SKILL_VERSION}"
 
 # command -> path. Mirrors the endpoint list; see references/endpoints.md.
@@ -692,6 +693,16 @@ def explain(status: int, headers: dict, keyed: bool = False) -> None:
         print(f"  free probes available: {available}"
               + (f" (a paid call would cost {note})" if note else ""), file=sys.stderr)
 
+    if keyed:
+        # What decides whether to ask the user before the next call.
+        spent = [f"{label}: {value}" for label, value in (
+            ("requests billed", header(headers, "X-Billed-Requests")),
+            ("free trial requests left", header(headers, "X-Trial-Requests-Remaining")),
+            ("plan requests left", header(headers, "X-Included-Requests-Remaining")),
+        ) if value is not None]
+        if spent:
+            print(f"  {'; '.join(spent)}", file=sys.stderr)
+
     messages = {
         0: ("No HTTP answer (timeout or connection failure). Keyless: not billed. With an API key the "
             "call may have been billed and is not retried; see the body."),
@@ -799,7 +810,8 @@ def cmd_capabilities() -> int:
 
     if data.get("howToPay"):
         print(f"  how paying works (for the user to read): {data['howToPay']}")
-    print("  endpoints:")
+    print("  endpoints (prices without an account, x402; an API key is counted in requests "
+          "instead, see references/errors-and-costs.md):")
     for resource in data["resources"]:
         print(f"    {resource['name']:24} {resource['price']:22} {resource['method']} "
               f"{resource['resource']}")
@@ -897,8 +909,9 @@ def main(argv: list[str] | None = None) -> int:
         "--api-key",
         dest="api_key",
         action="store_true",
-        help="Prompt for an Apiguru API key (not echoed, not stored) and bill that "
-             "account instead of using free probes. Only with the user's explicit consent.",
+        help="Prompt for an Apiguru API key (not echoed, not stored) and use that account's "
+             "requests, free trial first, instead of free probes. Only a key the user gave "
+             "you for this task; ask them before paid usage.",
     )
     parser.add_argument(
         "--api-key-file",

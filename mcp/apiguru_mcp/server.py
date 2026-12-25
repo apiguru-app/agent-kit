@@ -72,6 +72,7 @@ from .spec import (
     conventions,
     endpoints,
     load_spec,
+    keyed_cost,
     price_label,
     tool_description,
 )
@@ -92,8 +93,7 @@ READ_ONLY = ToolAnnotations(
 )
 
 INSTRUCTIONS = """\
-Apiguru returns live, structured Amazon data from 23 marketplaces,
-fetched at request time (not a cache).
+Apiguru returns live, structured Amazon data from 23 marketplaces.
 
 Choosing a tool:
 - One ASIN, full record            -> product_details
@@ -126,15 +126,16 @@ Rules that will save you money and failed calls:
 - Pass an ASIN (10 characters) or an Amazon product URL; lower case is
   fine. A URL's domain sets the marketplace unless `geo` says otherwise;
   what was rewritten is listed under `_input_interpreted`.
-- Every error is a JSON document with http_status, billed, retryable and
-  next_step. Retry only when retryable is true. A 404 IS billed; a 503 is
-  not.
+- Errors are JSON with http_status, billed, retryable and next_step.
+  Retry only when retryable is true. A 404 IS billed; a 503 is not.
 - Prefer batch tools over loops: fewer calls, cheaper per item.
 - When the free calls run out, a tool returns an x402 PaymentRequired
   result; an x402-capable client pays it and resends the call with the
   payment in `_meta["x402/payment"]`. Without a wallet, ask the user to
   connect https://mcp.apiguru.app/account and sign in, then repeat it.
 - Identical calls within minutes come from a cache (`_cache`), free.
+- On an account, `_usage` shows the trial and plan requests left. Use
+  those without asking; ask before paid usage.
 
 Keeping answers small:
 - product_details and product_details_batch return a COMPACT record by
@@ -160,8 +161,7 @@ Amazon's own data will mislead you if you assume otherwise:
 - Bullets and specs can describe the family, not the exact variant. A
   null field means Amazon did not show it.
 
-Found something wrong? Call the free `send_feedback` tool, or open an
-issue at https://github.com/apiguru-app/agent-kit/issues.
+Found something wrong? Call the free `send_feedback` tool.
 """
 
 # Called after every tool invocation when the hosted server has somewhere to
@@ -266,6 +266,9 @@ def _make_impl(ep: dict[str, Any]):
             shaped = _shape(ep, payload, local)
             if interpreted and isinstance(shaped, dict):
                 shaped["_input_interpreted"] = interpreted
+            if fetched.usage and isinstance(shaped, dict):
+                # A new dict: `shaped` can be the cached payload itself.
+                shaped = {**shaped, "_usage": fetched.usage}
             if fetched.payment_response is None:
                 return shaped
             outcome["payment"] = "settled"
@@ -372,6 +375,7 @@ def _add_capabilities_tool(server: MCPServer) -> None:
                 "tool": ep["name"],
                 "summary": ep["summary"],
                 "price": price_label(ep),
+                "requests_on_account": keyed_cost(ep),
                 "required": ep["input_schema"].get("required", []),
                 # Without this an agent reading the catalogue sees only
                 # `required` and `mcp_options` and concludes the tool takes
@@ -442,6 +446,14 @@ def _add_capabilities_tool(server: MCPServer) -> None:
                 "version_note": version_note,
                 "authenticated": bool(key),
                 "access_mode": access_mode,
+                # An agent holding a key with free trial requests quoted its
+                # user the x402 dollar prices (2026-12-25).
+                "price_basis": (
+                    "`price` is what a call costs without an account (x402). On an API key or an "
+                    "account sign-in it does not apply: count `requests_on_account`. Free trial "
+                    "requests are used first. Each answer on an account carries `_usage`: "
+                    "`requests_billed`, `trial_requests_left` and, on a plan, `plan_requests_left`."
+                ),
                 "marketplaces": list(load_spec()["geos"].keys()),
                 "asin_format": conv["asin_pattern"],
                 "sample_asin": conv["sample_asin"],
@@ -484,6 +496,11 @@ def _add_capabilities_tool(server: MCPServer) -> None:
                 "tools": catalogue,
                 # Not data calls: alerts on the user's account, checked on a schedule.
                 "account_tools": {
+                    "find_products": "find US products by monthly sales, price, reviews, size and launch "
+                                     "date (free, with a daily limit)",
+                    "check_profit": "Amazon US fees, profit and return per unit; 1 request per item in "
+                                    "`items` (max 20), free trial requests first",
+                    "price_history": "the daily prices recorded for a product (free, with a daily limit)",
                     "watch_product": "watch a product's price or stock; free to create, each check billed "
                                      "to the account (1 request for price, 2 for stock)",
                     "watch_seller": "watch a seller's storefront for new listings, listings gone and price "
@@ -694,7 +711,7 @@ def _add_research_tools(server: MCPServer) -> None:
         (roi_percent) and margin. For 1-20 products. Needs the user's Apiguru
         account (sign-in or API key).
 
-        Cost: 1 request per product, like product_details_batch.
+        Cost: 1 request per product on that account, free trial requests first.
 
         items:         [{"asin": "B09DJLW458", "cost": 6.5}, ...]. cost is the
                        user's unit cost in US dollars; without it the answer

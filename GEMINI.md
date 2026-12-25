@@ -12,4 +12,9 @@ Rules: ASINs are 10 uppercase alphanumerics; prefer the batch tools; product
 records come back compact by default (ask for `fields` or `compact=false` for
 more); every error is JSON with `billed`, `retryable` and `next_step`; a 404 is
 billed, a 503 is not. Keyless calls get 3 free probes per day, then a 402 --
-set `APIGURU_API_KEY` from https://dash.apiguru.app to bill an account.
+set `APIGURU_API_KEY` from https://dash.apiguru.app to use an account. A key the
+user gave you for a task is consent to use its free trial requests, or requests
+included in its plan: count requests, not dollars (the listed dollar prices are
+for calls without an account). Ask first before paid usage, before a job over
+about 50 requests, and before creating watches. Never pay by x402 without the
+user's consent and a spend cap.

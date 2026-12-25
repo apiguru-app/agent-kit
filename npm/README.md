@@ -82,8 +82,8 @@ Without a key you get 3 free calls per 24 hours per machine. After that a tool
 call returns an x402 PaymentRequired result (USDC on Base, Polygon, Arbitrum or
 Avalanche). Either:
 
-- set `APIGURU_API_KEY` from https://dash.apiguru.app so calls bill your
-  account at your plan's rates, or
+- set `APIGURU_API_KEY` from https://dash.apiguru.app so calls use your
+  account: free trial requests first, then your plan's rates, or
 - let an x402-capable MCP client pay it in-band: it resends the same tool call
   with the payment in `_meta["x402/payment"]`. An x402 HTTP client can also pay
   the REST gateway at `https://agent.apiguru.app/agent/v1/...` directly. The
@@ -101,7 +101,14 @@ Avalanche). Either:
 
 ## Tools
 
-| Tool | Does | Price |
+Prices are for calls without an account (x402). With an API key or a sign-in,
+calls are counted in requests instead, free trial requests first: 1 per call,
+1 per item for the batch tools and `offers_stock` (which can add more for long
+offer lists and stock checks), 10 per answer for the three demand tools. Each
+such answer carries `_usage` with the requests billed and the trial and plan
+requests left.
+
+| Tool | Does | Price without an account |
 |---|---|---|
 | `list_capabilities` | Endpoints, prices, marketplaces, your access mode | **free**, offline |
 | `product_details` | Full record for one ASIN | $0.003 |

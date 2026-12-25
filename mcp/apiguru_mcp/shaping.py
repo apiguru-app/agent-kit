@@ -317,6 +317,7 @@ def output_model_for(tool_name: str, example: Any) -> type[BaseModel] | None:
     fields: dict[str, Any] = {key: (Any, None) for key in example}
     fields.setdefault("_omitted_fields", (Any, None))
     fields.setdefault("_cache", (Any, None))
+    fields.setdefault("_usage", (Any, None))
     return create_model(
         f"{tool_name}_output",
         __config__=ConfigDict(extra="allow"),

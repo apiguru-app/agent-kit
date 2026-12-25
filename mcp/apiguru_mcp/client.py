@@ -366,9 +366,40 @@ def tool_wait_seconds() -> float:
 
 
 class Fetched(NamedTuple):
-    """One answer, and the settlement receipt when the call was paid in-band."""
+    """One answer, the settlement receipt when the call was paid in-band, and
+    what the call used of the caller's account (see account_usage)."""
     payload: Any
     payment_response: dict[str, Any] | None = None
+    usage: dict[str, int] | None = None
+
+
+def account_usage(headers: httpx.Headers) -> dict[str, int] | None:
+    """The `_usage` of an answer on the caller's own key or sign-in: what the
+    call cost and what is left, in requests, from the API's billing headers.
+
+    An MCP caller sees no headers, so it could slide from free trial requests
+    into paid balance without noticing (2026-12-25). Call it for keyed calls
+    only: without a key the numbers are not the caller's.
+    """
+    def count(name: str) -> int | None:
+        try:
+            return int(headers[name])
+        except (KeyError, ValueError):
+            return None
+
+    billed = count("X-Billed-Requests")
+    if billed is None:
+        return None
+    out = {"requests_billed": billed}
+    trial = count("X-Trial-Requests-Remaining")
+    if trial is None and "X-Balance-USD" in headers:
+        trial = 0  # the API leaves the header out once the trial is used up
+    if trial is not None:
+        out["trial_requests_left"] = trial
+    included = count("X-Included-Requests-Remaining")
+    if included is not None:
+        out["plan_requests_left"] = included
+    return out
 
 
 # Fetches in flight, by cache key. A call identical to one still running
@@ -484,7 +515,9 @@ async def fetch_endpoint(
             payload, age = hit
             if isinstance(payload, dict):
                 payload = {**payload, "_cache": {"hit": True, "age_seconds": int(age), "ttl_seconds": int(cache_ttl_seconds())}}
-            return Fetched(payload)
+            # A cached answer costs nothing. What was left when it was fetched
+            # may have been spent since, so no count is given.
+            return Fetched(payload, usage={"requests_billed": 0} if api_key else None)
 
     task = _inflight.get(key)
     if task is None:
@@ -670,6 +703,7 @@ async def _fetch(
             "Not found: " + (detail() or "the item does not exist on that marketplace") + ". This fetch WAS billed.",
             http_status=404, billed=True, retryable=False,
             next_step="Retrying will not help; try a different geo or move on.",
+            _usage=account_usage(response.headers) if keyed else None,
         )
     if status == 400:
         hints = guidance()
@@ -706,7 +740,7 @@ async def _fetch(
     session_spent_usd += estimate
     if cache_key is not None:
         _cache_put(cache_key, payload)
-    return Fetched(payload, receipt)
+    return Fetched(payload, receipt, account_usage(response.headers) if keyed else None)
 
 
 # --- free and per-product tools that exist only on an account ---------------
@@ -746,6 +780,9 @@ async def account_call(method: str, path: str, *, params: dict[str, Any] | None 
             http_status=response.status_code, billed=False,
             retryable=bool(detail.get("retryable", response.status_code >= 500)),
             next_step=detail.get("next_step") or None, code=detail.get("code"))
+    used = account_usage(response.headers)
+    if used and isinstance(body, dict):
+        body["_usage"] = used
     return body
 
 

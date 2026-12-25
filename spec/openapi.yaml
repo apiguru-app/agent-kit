@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Apiguru Amazon Data API
-  version: 1.1.79
+  version: 1.1.80
   summary: 'Real-time structured Amazon marketplace data: product details, reviews, search, best-sellers,
     deals, seller profiles, and live offers/stock across 23 country marketplaces.'
   description: 'Real-time structured Amazon marketplace data: product details, reviews, search, best-sellers,
@@ -112,7 +112,8 @@ paths:
         description, feature bullets, variations and category.
 
 
-        **Price:** $0.003 per call.
+        **Price without an account (x402):** $0.003 per call. **On an API key or sign-in:** 1 request
+        per call.
 
 
         **Notes:** 404 means the ASIN is absent from that marketplace and IS billed. 503 is a temporary
@@ -321,7 +322,8 @@ paths:
         keep a star window.
 
 
-        **Price:** $0.003 per call.
+        **Price without an account (x402):** $0.003 per call. **On an API key or sign-in:** 1 request
+        per call.
 
 
         **Notes:** Same 404-billed / 503-not-billed semantics as product_details. No paging or sort: the
@@ -459,7 +461,8 @@ paths:
         marketplace.
 
 
-        **Price:** $0.003 per call.
+        **Price without an account (x402):** $0.003 per call. **On an API key or sign-in:** 1 request
+        per call.
 
 
         **Notes:** Blank values and the literal string ''null'' are treated as unset. Invalid page, sort_by,
@@ -713,7 +716,8 @@ paths:
         rows show one, plus the top 10 rows.
 
 
-        **Price:** $0.003 per call.
+        **Price without an account (x402):** $0.003 per call. **On an API key or sign-in:** 1 request
+        per call.
 
 
         **Notes:** One search page (up to 48 rows on most marketplaces). With an API key, pages=2 reads
@@ -834,7 +838,8 @@ paths:
         invalid. Then call product_details or offers_stock on the ASIN for price, Buy Box and sellers.
 
 
-        **Price:** $0.003 per call.
+        **Price without an account (x402):** $0.003 per call. **On an API key or sign-in:** 1 request
+        per call.
 
 
         **Notes:** With an API key an ASIN or link costs nothing, and a name or barcode costs 1 request
@@ -948,7 +953,8 @@ paths:
         it, and fetches all of them concurrently. Far cheaper and faster than N single calls.
 
 
-        **Price:** $0.0024 per item (max 20).
+        **Price without an account (x402):** $0.0024 per item (max 20). **On an API key or sign-in:**
+        1 request per item in `asins` (max 20).
 
 
         **Notes:** Billed per ASIN processed, including ones that come back not-found. More than 20 ASINs
@@ -1054,7 +1060,8 @@ paths:
         whole offer list comes by default; `page` returns it ten offers at a time.
 
 
-        **Price:** $0.0045 per item (max 10).
+        **Price without an account (x402):** $0.0045 per item (max 10). **On an API key or sign-in:**
+        1 request per item in `asins` (max 10), more for long offer lists and `check_inventory`.
 
 
         **Notes:** On an account, a call is billed per page of the offer list it delivers, plus the cart
@@ -1240,7 +1247,8 @@ paths:
         whole offer list comes by default; `page` returns it ten offers at a time.
 
 
-        **Price:** $0.0045 per item (max 10).
+        **Price without an account (x402):** $0.0045 per item (max 10). **On an API key or sign-in:**
+        1 request per item in `asins` (max 10), more for long offer lists and `check_inventory`.
 
 
         **Notes:** On an account, a call is billed per page of the offer list it delivers, plus the cart
@@ -1507,7 +1515,8 @@ paths:
         the page''s own title line.
 
 
-        **Price:** $0.003 per call.
+        **Price without an account (x402):** $0.003 per call. **On an API key or sign-in:** 1 request
+        per call.
 
 
         **Notes:** No required parameters - calling it bare returns US appliances page 1. `category` accepts
@@ -1665,7 +1674,8 @@ paths:
         (what took effect) and next_offset (the next page, null when the feed ends).
 
 
-        **Price:** $0.003 per call.
+        **Price without an account (x402):** $0.003 per call. **On an API key or sign-in:** 1 request
+        per call.
 
 
         **Notes:** Filters are by id: categories takes a department id or name, brands takes brand ids
@@ -1881,7 +1891,8 @@ paths:
         marketplace presence.
 
 
-        **Price:** $0.0036 per item (max 10).
+        **Price without an account (x402):** $0.0036 per item (max 10). **On an API key or sign-in:**
+        1 request per item in `seller_ids` (max 10).
 
 
         **Notes:** Seller ID validation is all-or-nothing: one malformed id rejects the entire request
@@ -1998,7 +2009,8 @@ paths:
         and available_filters like search does.
 
 
-        **Price:** $0.003 per call.
+        **Price without an account (x402):** $0.003 per call. **On an API key or sign-in:** 1 request
+        per call.
 
 
         **Notes:** A malformed seller_id is a free 400, as on seller_profile_batch. Pages hold 48 rows
@@ -2182,7 +2194,8 @@ paths:
         (product_reviews). Returns paginated seller feedback, optionally filtered to a star-rating window.
 
 
-        **Price:** $0.003 per call.
+        **Price without an account (x402):** $0.003 per call. **On an API key or sign-in:** 1 request
+        per call.
 
 
         **Notes:** from_rating and to_rating are optional; omit both for unfiltered feedback. A page holds
@@ -2296,7 +2309,8 @@ paths:
         A trend within that audience, not Amazon''s own search volume and not live data.
 
 
-        **Price:** $0.05 per answer. No free calls.
+        **Price without an account (x402):** $0.05 per answer. No free calls. **On an API key or sign-in:**
+        10 requests per answer.
 
 
         **Notes:** Keywords need at least 5 searches to be tracked. Paid data with no free calls. Over
@@ -2383,7 +2397,8 @@ paths:
         stores. A trend within that audience, not Amazon''s own search volume and not live data.
 
 
-        **Price:** $0.05 per answer. No free calls.
+        **Price without an account (x402):** $0.05 per answer. No free calls. **On an API key or sign-in:**
+        10 requests per answer.
 
 
         **Notes:** No required parameters: calling it bare returns the top 25. Paid data with no free
@@ -2462,7 +2477,8 @@ paths:
         not live data.
 
 
-        **Price:** $0.05 per answer. No free calls.
+        **Price without an account (x402):** $0.05 per answer. No free calls. **On an API key or sign-in:**
+        10 requests per answer.
 
 
         **Notes:** Products need at least 5 views to be tracked. Paid data with no free calls. Over x402

@@ -41,7 +41,7 @@ Pass as `geo`, chosen from the user's request or the Amazon domain they mention 
 
 Use for one product's current listing. Not for several ASINs (product_details_batch), seller offers or stock (offers_stock), or review text (product_reviews). Fetches the complete product record for one ASIN on one marketplace: title, price, star rating, rating count, images, description, feature bullets, variations and category.
 
-**Price:** $0.003 per call
+**Price without an account (x402):** $0.003 per call. **On an API key:** 1 request per call.
 
 | Parameter | Type | Required | Notes |
 |---|---|---|---|
@@ -54,7 +54,7 @@ Use for one product's current listing. Not for several ASINs (product_details_ba
 
 Use for what customers say about one product. Not for its full review history (Amazon serves full and star-filtered review lists only to signed-in accounts) or for seller feedback (seller_reviews). Returns the overall rating, rating count, review_histogram (percent of all ratings per star), Amazon's 'customers say' AI summary where that marketplace shows one, and the reviews on the product page (typically up to 8 from this marketplace and 5 from other countries; none on amazon.com at present, where Amazon shows review text only to signed-in visitors), each with rating, review_date, review_country, from_this_marketplace, verified flag and helpful_votes; from_rating/to_rating keep a star window.
 
-**Price:** $0.003 per call
+**Price without an account (x402):** $0.003 per call. **On an API key:** 1 request per call.
 
 | Parameter | Type | Required | Notes |
 |---|---|---|---|
@@ -69,7 +69,7 @@ Use for what customers say about one product. Not for its full review history (A
 
 Use to find products by keyword and filters. Rows are result snippets; for the authoritative record of one ASIN call product_details. Search Amazon products by keyword. Filters: page, sort_by, category_id (browse node), min_price / max_price (decimals), product_condition (NEW / USED / RENEWED), brand, seller_id, today_deals and deal_type (coupons, all_discounts, buy_more_save_more). Every answer carries filters_applied, filters_ignored (with the reason) and available_filters for that marketplace.
 
-**Price:** $0.003 per call
+**Price without an account (x402):** $0.003 per call. **On an API key:** 1 request per call.
 
 | Parameter | Type | Required | Notes |
 |---|---|---|---|
@@ -98,7 +98,7 @@ Use to find products by keyword and filters. Rows are result snippets; for the a
 
 Use to size up a product niche for a keyword before choosing products or a price. Not for one product's record (product_details) or for the rows themselves (search). Reads Amazon's search results for the keyword and returns: total results, organic and sponsored rows, price spread (min, quartiles, median, max), average rating, review-count median and buckets with variants of one product counted once, brand share where Amazon prints brands, Amazon's Choice and Best Seller counts, Prime share, and the sum of Amazon's own "bought in past month" floors with how many rows show one, plus the top 10 rows.
 
-**Price:** $0.003 per call
+**Price without an account (x402):** $0.003 per call. **On an API key:** 1 request per call.
 
 | Parameter | Type | Required | Notes |
 |---|---|---|---|
@@ -111,7 +111,7 @@ Use to size up a product niche for a keyword before choosing products or a price
 
 Use to turn a supplier or catalogue line into an Amazon listing: a product name, a UPC / EAN / GTIN barcode (8, 12, 13 or 14 digits), an ASIN or a product link. Returns the best listing with a 0-1 match_confidence and match_basis (asin, code or title), up to 3 candidates (ASIN, title, brand, price, rating, reviews, search position, bought past month), and status: matched (>= 0.8), review (0.5-0.8: check packs and close variants by eye), weak, not_found or invalid. Then call product_details or offers_stock on the ASIN for price, Buy Box and sellers.
 
-**Price:** $0.003 per call
+**Price without an account (x402):** $0.003 per call. **On an API key:** 1 request per call.
 
 | Parameter | Type | Required | Notes |
 |---|---|---|---|
@@ -125,7 +125,7 @@ Use to turn a supplier or catalogue line into an Amazon listing: a product name,
 
 Use to enrich a list of ASINs in one call; compare the ASINs in `results` with the ones you sent. Batch variant of product_details. Accepts a comma-separated ASIN list, deduplicates it, and fetches all of them concurrently. Far cheaper and faster than N single calls.
 
-**Price:** $0.0024 per item (max 20)
+**Price without an account (x402):** $0.0024 per item (max 20). **On an API key:** 1 request per item in `asins` (max 20).
 
 | Parameter | Type | Required | Notes |
 |---|---|---|---|
@@ -138,7 +138,7 @@ Use to enrich a list of ASINs in one call; compare the ASINs in `results` with t
 
 Use to compare sellers' current offers and see who holds the buy box, and, with check_inventory, how many units a buyer can add to the cart now. The stock number is not a sales estimate. Not for the listing's own details (product_details). Returns the current offer list per ASIN (seller, price, condition, buy-box winner) and, optionally, the actual purchasable stock quantity. The whole offer list comes by default; `page` returns it ten offers at a time.
 
-**Price:** $0.0045 per item (max 10)
+**Price without an account (x402):** $0.0045 per item (max 10). **On an API key:** 1 request per item in `asins` (max 10), more for long offer lists and `check_inventory`.
 
 | Parameter | Type | Required | Notes |
 |---|---|---|---|
@@ -155,7 +155,7 @@ Use to compare sellers' current offers and see who holds the buy box, and, with 
 
 Use for what sells best in a department right now. The rank is Amazon's, not a sales figure. Best-seller rankings for a department of one marketplace, 50 per page. Every answer carries the department it resolved to and how (category_resolution: by slug, name or a fragment of a name, with a hint when a fragment such as 'shoes' landed on the whole 'Clothing, Shoes & Jewelry' department, or 'subcategory' when a word such as 'camera' named a subcategory), available_categories (that marketplace's departments with slugs; MCP: with compact=false) and available_subcategories (the children of the node shown, with the ids subcategory_code takes). On amazon.com subcategory_code also takes any browse node id at any depth, or a name resolved under the department ("women's shoes", "mules & clogs"); category.subcategory_path gives the node's full path and category.heading the page's own title line.
 
-**Price:** $0.003 per call
+**Price without an account (x402):** $0.003 per call. **On an API key:** 1 request per call.
 
 | Parameter | Type | Required | Notes |
 |---|---|---|---|
@@ -170,7 +170,7 @@ Use for what sells best in a department right now. The rank is Amazon's, not a s
 
 Use for items currently promoted in Amazon's deals feed. Not for one product's price (product_details); for a brand by name use search with brand= and today_deals=true. Returns the current Amazon deals feed: ASIN, title, deal price, list price, discount, deal badge, start/end time and product links. Filter by department (categories), brand id (brands), rating cut-off, price bounds, minimum discount and Prime program. Every answer carries available_filters (the category and brand ids this marketplace accepts, with names), filters_applied / filters_ignored (what took effect) and next_offset (the next page, null when the feed ends).
 
-**Price:** $0.003 per call
+**Price without an account (x402):** $0.003 per call. **On an API key:** 1 request per call.
 
 | Parameter | Type | Required | Notes |
 |---|---|---|---|
@@ -194,7 +194,7 @@ Use for items currently promoted in Amazon's deals feed. Not for one product's p
 
 Use to vet sellers: name, rating and feedback counts as Amazon displays them. Returns the storefront profile for each seller id: business name, rating, feedback counts, address and marketplace presence.
 
-**Price:** $0.0036 per item (max 10)
+**Price without an account (x402):** $0.0036 per item (max 10). **On an API key:** 1 request per item in `seller_ids` (max 10).
 
 | Parameter | Type | Required | Notes |
 |---|---|---|---|
@@ -207,7 +207,7 @@ Use to vet sellers: name, rating and feedback counts as Amazon displays them. Re
 
 Use to list one seller's storefront. Products listed by a seller: a storefront search. Takes the same filters as search -- query, page, sort_by, category_id, min_price / max_price, product_condition, brand, today_deals, deal_type -- and answers with filters_applied, filters_ignored and available_filters like search does.
 
-**Price:** $0.003 per call
+**Price without an account (x402):** $0.003 per call. **On an API key:** 1 request per call.
 
 | Parameter | Type | Required | Notes |
 |---|---|---|---|
@@ -236,7 +236,7 @@ Use to list one seller's storefront. Products listed by a seller: a storefront s
 
 Use for a seller's customer feedback (service, shipping). Not for product reviews (product_reviews). Returns paginated seller feedback, optionally filtered to a star-rating window.
 
-**Price:** $0.003 per call
+**Price without an account (x402):** $0.003 per call. **On an API key:** 1 request per call.
 
 | Parameter | Type | Required | Notes |
 |---|---|---|---|
@@ -252,7 +252,7 @@ Use for a seller's customer feedback (service, shipping). Not for product review
 
 Use to see whether interest in a keyword is rising or falling week by week, how it splits across five stores, and which related searches go with it. Not for live search results (search) or a product's sales. A weekly snapshot of a cross-border search-interest proxy: what shoppers of one cross-border marketplace searched for on Amazon's US, UK, AE, IN and JP stores. A trend within that audience, not Amazon's own search volume and not live data.
 
-**Price:** $0.05 per answer
+**Price without an account (x402):** $0.05 per answer. **On an API key:** 10 requests per answer.
 
 | Parameter | Type | Required | Notes |
 |---|---|---|---|
@@ -264,7 +264,7 @@ Use to see whether interest in a keyword is rising or falling week by week, how 
 
 Use to find what shoppers search for more and more right now: each keyword with its searches per week in the last 4 full weeks against the 8 before, and whether it is new. Not for one keyword's history (keyword_demand). A weekly snapshot of a cross-border search-interest proxy: what shoppers of one cross-border marketplace searched for on Amazon's US, UK, AE, IN and JP stores. A trend within that audience, not Amazon's own search volume and not live data.
 
-**Price:** $0.05 per answer
+**Price without an account (x402):** $0.05 per answer. **On an API key:** 10 requests per answer.
 
 | Parameter | Type | Required | Notes |
 |---|---|---|---|
@@ -277,7 +277,7 @@ Use to find what shoppers search for more and more right now: each keyword with 
 
 Use to see how much attention one ASIN gets month by month in each of five stores. Not for the product's live page (product_details) or its sales. A weekly snapshot of a cross-border search-interest proxy: what shoppers of one cross-border marketplace searched for on Amazon's US, UK, AE, IN and JP stores. A trend within that audience, not Amazon's own search volume and not live data.
 
-**Price:** $0.05 per answer
+**Price without an account (x402):** $0.05 per answer. **On an API key:** 10 requests per answer.
 
 | Parameter | Type | Required | Notes |
 |---|---|---|---|

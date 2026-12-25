@@ -382,6 +382,9 @@ def _discovery_routes(server) -> None:
             "",
             "## Tools",
             "",
+            "Prices are for calls without an account (x402). On an API key or an account sign-in, calls "
+            "are counted in requests instead, free trial requests first; `list_capabilities` gives both.",
+            "",
         ]
         lines += [
             f"- `{ep['name']}` - {ep['summary']}. {price_label(ep)}."

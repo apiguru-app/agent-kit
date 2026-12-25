@@ -40,6 +40,35 @@ def price_label(ep: dict[str, Any]) -> str:
     return f"${ep['price_usd']} per {ep.get('price_unit', 'call')}"
 
 
+def keyed_cost(ep: dict[str, Any], detail: bool = True) -> str:
+    """What one call costs on an account (API key or sign-in), in requests.
+
+    The only copy of these rules: spec/generate.py loads this file for the
+    generated docs. `detail=False` leaves out the fine print, for places that
+    already carry the endpoint's notes.
+    """
+    if ep.get("count_param"):
+        cost = f"1 request per item in `{ep['count_param']}` (max {ep['max_items']})"
+    elif ep.get("keyed_requests"):
+        cost = f"{ep['keyed_requests']} requests per answer"
+        if detail and ep["input_schema"].get("required"):
+            cost += ", 1 for a 404 (the data holds nothing for the input)"
+    else:
+        cost = "1 request per call"
+    if ep["name"] == "offers_stock":
+        # A page of ten offers is a request (2026-11-16: the pages of a long
+        # list now all arrive, so a 35-offer listing is 4, where this line
+        # said 1 per item).
+        if detail:
+            cost += (" with up to ten offers, plus 1 for each further page of ten in an item's offer list "
+                     "(`page=1` or `offers_count=winner` keeps an item to one); `check_inventory=true` adds 1 "
+                     "per cart check that reads a quantity (one for `offers_count=winner` or an offer id, one "
+                     "per offer for `all`)")
+        else:
+            cost += ", more for long offer lists and `check_inventory`"
+    return cost
+
+
 def tool_description(ep: dict[str, Any]) -> str:
     """The text the model reads when deciding whether to call this tool.
 
@@ -47,7 +76,9 @@ def tool_description(ep: dict[str, Any]) -> str:
     an agent choosing between tools should know that a 404 costs money and
     a 503 does not.
     """
-    parts = [ep["description"], f"Price: {price_label(ep)}."]
+    parts = [ep["description"],
+             f"Price without an account (x402): {price_label(ep)}. "
+             f"On an API key or sign-in: {keyed_cost(ep, detail=False)}."]
     if ep.get("notes"):
         parts.append(ep["notes"])
     return " ".join(parts)
