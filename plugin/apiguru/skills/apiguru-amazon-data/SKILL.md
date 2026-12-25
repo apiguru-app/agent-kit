@@ -165,7 +165,7 @@ Full parameter reference: `references/endpoints.md`.
    `category.heading` (the page's own title). A name two nodes share equally
    is a free `400` listing both ids with their paths; pass the one you mean.
 
-## Big responses, and the two fields that mislead
+## Big responses, and the fields that mislead
 
 A full `/search` page is usually 48 results (Amazon serves 16 to 60, depending on
 its layout) and about **54 KB** of JSON — enough
@@ -195,7 +195,7 @@ small at the source:
   the light projection dropped, and `_notes` carries the things that will
   mislead you when reading these particular rows.
 
-Three properties of Amazon's own data that will mislead you if you assume
+Four properties of Amazon's own data that will mislead you if you assume
 otherwise:
 
 1. **`product_num_ratings` is per listing family, not per ASIN.** Variants
@@ -213,6 +213,15 @@ otherwise:
    for "crocs white" while `/v2/product-details` reports `best_seller: true`
    with the rank. For a rank claim, use product-details or best-sellers;
    `filters_applied.sort_by` echoes the order the page actually used.
+4. **`product_original_price` is not always a list price.** It is whatever
+   price Amazon crosses out. `basis_price_type` and `basis_price_label` say
+   what it is, on search rows, product-details and the batch. Write "list
+   price" only when the type is `LIST_PRICE`. Otherwise use Amazon's own
+   words from the label ("typical price", "was"), and with no label say
+   "reference price". When all three `basis_price` fields are null there is
+   no reference price, even if `product_original_price` repeats the price.
+   In batch rows outside amazon.com the label can read "List Price:" while
+   the type is `WAS_PRICE`: go by the type and say "reference price".
 
 `badges` is the source of truth for Amazon's Choice / Best Seller / Overall
 Pick (Amazon renamed that slot to "Overall Pick"); `is_amazon_choice` and
@@ -298,7 +307,7 @@ it local, make it a controlled deployment step rather than a fetch on every
 launch:
 
 ```bash
-python -m venv ~/.venvs/apiguru && ~/.venvs/apiguru/bin/pip install "apiguru-mcp==1.1.80"
+python -m venv ~/.venvs/apiguru && ~/.venvs/apiguru/bin/pip install "apiguru-mcp==1.1.81"
 # then point the client at the binary you just reviewed and installed:
 #   "command": "/home/you/.venvs/apiguru/bin/apiguru-mcp"
 ```
@@ -315,10 +324,10 @@ from a compromised publisher account or registry.
 
 ```json
 { "mcpServers": { "apiguru": { "command": "uvx",
-  "args": ["apiguru-mcp==1.1.80"] } } }
+  "args": ["apiguru-mcp==1.1.81"] } } }
 ```
 
-or, with Node instead of Python, `"command": "npx", "args": ["apiguru-mcp@1.1.80"]`.
+or, with Node instead of Python, `"command": "npx", "args": ["apiguru-mcp@1.1.81"]`.
 
 Whichever you choose:
 

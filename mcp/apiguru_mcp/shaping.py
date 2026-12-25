@@ -24,7 +24,10 @@ from pydantic import BaseModel, ConfigDict, create_model
 # Fields kept by the compact projection of a product record, in this order.
 COMPACT_PRODUCT_FIELDS: tuple[str, ...] = (
     "asin", "parent_asin", "product_title", "brand_name",
-    "product_price", "product_original_price", "product_price_max", "prime_price", "currency",
+    "product_price", "product_original_price",
+    # what the crossed-out price is, in Amazon's words (2026-12-25)
+    "basis_price", "basis_price_label", "basis_price_type",
+    "product_price_max", "prime_price", "currency",
     # what the page shows beside the price (2026-11-16): small, and what a price question asks for
     "discount_percentage", "product_price_per_unit", "deal_badge", "coupon", "promotion", "subscribe_and_save",
     "price_snapshot", "product_star_rating", "product_num_ratings", "review_histogram", "product_num_offers",
@@ -51,6 +54,9 @@ COMPACT_PRODUCT_FIELDS: tuple[str, ...] = (
 # them out of the row's specification attributes (see below).
 COMPACT_BATCH_FIELDS: tuple[str, ...] = (
     "asin", "title", "brand", "price", "prime_price", "basis_price", "basis_price_label",
+    # the type decides whether it may be called a list price: outside amazon.com
+    # the app labels a WAS_PRICE "List Price:" too (amazon.de, 2026-12-25)
+    "basis_price_type",
     # `is_best_seller` is not here: the batch source carries no badge, so the
     # field is false for every product, a #1 best seller included (0 true in
     # 401 rows, 2026-11-18). product_details reads the badge off the page.
@@ -350,7 +356,11 @@ def output_model_for(tool_name: str, example: Any) -> type[BaseModel] | None:
 COMPACT_LIST_FIELDS: tuple[str, ...] = (
     # `position`: a search or storefront row's place on its page (2026-11-16)
     "asin", "position", "product_title", "product_brand",
-    "product_price", "product_original_price", "product_price_per_unit",
+    "product_price", "product_original_price",
+    # what the crossed-out price is; null, so dropped, on rows without one.
+    # `basis_price` repeats product_original_price and stays out of light rows.
+    "basis_price_label", "basis_price_type",
+    "product_price_per_unit",
     # search rows say which currency their prices are in (2026-10-02)
     "currency",
     "product_star_rating", "product_num_ratings",
@@ -401,8 +411,16 @@ LIST_KEYS: dict[str, tuple[str, ...]] = {
 # description, where every client paid for them at connect time whether or not
 # it ever called the tool -- `search` alone was 5.2 KB of a 27 KB tools/list.
 # Attached to the answer instead, they arrive with the rows they are about.
+_REFERENCE_PRICE_NOTE = (
+    "`product_original_price` is whatever price Amazon crosses out on the card. "
+    "Call it a list price only when `basis_price_type` is LIST_PRICE; otherwise "
+    "use Amazon's own wording in `basis_price_label` (\"Typical:\", \"Was:\"). "
+    "Without a label, say \"reference price\"."
+)
+
 LIST_NOTES: dict[str, tuple[str, ...]] = {
     "search": (
+        _REFERENCE_PRICE_NOTE,
         "`product_num_ratings` is the rating count for the whole listing "
         "family, not for this ASIN: Amazon pools reviews across variants, so "
         "every colour of one shoe reports the same number. Do not present it "
@@ -426,6 +444,7 @@ LIST_NOTES: dict[str, tuple[str, ...]] = {
         "or best_sellers.",
     ),
     "seller_products": (
+        _REFERENCE_PRICE_NOTE,
         "`filters_applied` / `filters_ignored` say which filters took effect on "
         "this marketplace; `available_filters` lists what it offers. The same "
         "filters as search apply: query, sort_by, min_price, max_price, "

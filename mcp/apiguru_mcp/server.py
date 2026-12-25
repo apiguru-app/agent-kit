@@ -122,7 +122,7 @@ Choosing a tool:
   (weekly data, not live; paid,       product_demand
   no free calls)
 
-Rules that will save you money and failed calls:
+Rules that save money and failed calls:
 - Pass an ASIN (10 characters) or an Amazon product URL; lower case is
   fine. A URL's domain sets the marketplace unless `geo` says otherwise;
   what was rewritten is listed under `_input_interpreted`.
@@ -143,19 +143,20 @@ Keeping answers small:
   more with fields= or compact=false; the full record is ~75 KB.
 - Variants come as `variation_summary`; ask for the ASIN-keyed maps
   (`variation`, `product_variations`, 50-130 KB) only to find a sibling.
-- List tools (search, best_sellers, deals, seller_products,
-  seller_reviews) return the first 10 rows as LIGHT records. Raise `limit`
+- List tools return the first 10 rows as LIGHT records. Raise `limit`
   (0 = whole page), set `compact=false`, or pass
   `fields="asin,product_title,product_price"`; `_truncated` gives the count.
-- Filtering beats paging. Each tool lists its filters; every list answer
-  says which took effect (`filters_applied`), which the marketplace could
-  not apply (`filters_ignored`) and what it offers (`available_filters`).
+- Filtering beats paging. List answers say which filters took effect
+  (`filters_applied`), which did not (`filters_ignored`) and which exist
+  (`available_filters`).
 
-Amazon's own data will mislead you if you assume otherwise:
-- Rating counts are per listing family, not per ASIN: variants share
-  one review pool.
-- A search row's title can be the parent's. When the exact variant
-  matters, call product_details on that ASIN.
+Amazon's data misleads if you assume otherwise:
+- `product_original_price` is any price Amazon crosses out. Say "list
+  price" only if `basis_price_type` is LIST_PRICE; else use the words in
+  `basis_price_label`, or "reference price" if null.
+- Rating counts are per listing family: variants share a review pool.
+- A search row's title can be the parent's. product_details on that
+  ASIN is exact.
 - `badges` is the source of truth for Amazon's Choice / Best Seller /
   Overall Pick.
 - Bullets and specs can describe the family, not the exact variant. A

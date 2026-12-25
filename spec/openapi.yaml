@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Apiguru Amazon Data API
-  version: 1.1.80
+  version: 1.1.81
   summary: 'Real-time structured Amazon marketplace data: product details, reviews, search, best-sellers,
     deals, seller profiles, and live offers/stock across 23 country marketplaces.'
   description: 'Real-time structured Amazon marketplace data: product details, reviews, search, best-sellers,
@@ -123,36 +123,44 @@ paths:
         page shows there: `discount_percentage` (the saving against `product_original_price`, an integer),
         `product_price_per_unit` ("$0.59/fluid ounce"), `deal_badge` ("Limited time deal"), `coupon` and
         `promotion` in the page''s own words, and `subscribe_and_save` -- `{price, price_per_unit, max_savings_price,
-        max_savings_percentage}`, null when the listing has no such option. `return_policy` is the buy
-        box''s Returns line ("FREE refund/replacement until Jan 31, 2027"), and `buybox_winner.seller_url`
-        is the seller''s page. Three things a listing states are named at the top level: `whats_in_the_box`
-        (the page''s "What''s in the box" list, an array of strings), `warranty` ("1 year manufacturer")
-        and `ingredients` (the ingredient list as the page prints it); each is null when the listing states
-        none. Other sections the page shows are named as well: `protection_plans` (the buy box''s plans,
-        each with `title`, `price`, `price_text`, the plan''s own `asin`, `full_title`, `provider`, `rating`
-        and `ratings_count`), `important_information` (an object of heading to text, e.g. Safety Information,
-        Directions, Legal Disclaimer), `documents` (`title` and `url` of each product guide, usually a
-        PDF), `sustainability_features` (`name`, `description`, `certifications`), `newer_model` (the
-        newer listing Amazon points to: `asin`, `title`, `url`, `price`, `rating`, `ratings_count`, `availability`)
-        and `related_products` (every ASIN in the page''s related-products list; `title`, `image`, `price`
-        and `rating` are filled for the cards the page itself prints and null for the rest). `sponsored_products`
-        holds the sponsored cards when the page itself prints them, which most pages do not, so it is
-        often empty. A list is empty and an object null when the page has no such section. Where the listing
-        has no plain description, `product_description` is the description the page shows elsewhere (a
-        book''s description too) and `description_enhanced` is the brand''s A+ text that the page shows
-        in its place. `product_information` still holds the same rows under the page''s own labels. `product_photos`
-        is this listing''s whole gallery at full size, in the page''s order (it used to hold one image,
-        or thumbnails); other variants'' images stay under `variation`. A page that comes back with no
-        product on it is fetched again and, failing that, answered as the unbilled 503 -- never as an
-        empty record. Keys of `product_information`, `tech_specs` and the other specification tables are
-        trimmed: Amazon prints some rows twice, once with a trailing space ("Package Dimensions "), and
-        the copies are merged under the clean name; when they differ the listing''s own value wins (the
-        second copy of "ASIN" on a variant often names the parent). `currency` is the symbol Amazon prints
-        on the page ($, €, £, R$, AED); the ISO code is `price_snapshot.currency`. `is_best_seller` and
-        `badges.best_seller` are true only for the listing''s own "#1 Best Seller" badge. `ranks` and
-        `category_path` are empty when Amazon''s page for the listing shows no Best Sellers Rank rows
-        or breadcrumb; a listing with the badge then gets one `ranks` entry read from the badge (rank
-        1 in the category the badge names), marked `source: best_seller_badge`.'
+        max_savings_percentage}`, null when the listing has no such option. `product_original_price` is
+        whatever price Amazon crosses out on the page, which is not always a list price. `basis_price`,
+        `basis_price_label` and `basis_price_type` say what it is, under the same names as in product_details_batch:
+        the label is Amazon''s own wording on the page, in the page''s language ("List Price:", "Typical
+        price:", "Was:", "RRP:"), and the type is LIST_PRICE or WAS_PRICE where the wording is known to
+        mean that, else null. Call it a list price only when the type is LIST_PRICE; otherwise use the
+        label''s words, and with no label say "reference price". All three are null when Amazon shows
+        no reference price above the current one; `product_original_price` may then repeat `product_price`,
+        which is not a discount. `return_policy` is the buy box''s Returns line ("FREE refund/replacement
+        until Jan 31, 2027"), and `buybox_winner.seller_url` is the seller''s page. Three things a listing
+        states are named at the top level: `whats_in_the_box` (the page''s "What''s in the box" list,
+        an array of strings), `warranty` ("1 year manufacturer") and `ingredients` (the ingredient list
+        as the page prints it); each is null when the listing states none. Other sections the page shows
+        are named as well: `protection_plans` (the buy box''s plans, each with `title`, `price`, `price_text`,
+        the plan''s own `asin`, `full_title`, `provider`, `rating` and `ratings_count`), `important_information`
+        (an object of heading to text, e.g. Safety Information, Directions, Legal Disclaimer), `documents`
+        (`title` and `url` of each product guide, usually a PDF), `sustainability_features` (`name`, `description`,
+        `certifications`), `newer_model` (the newer listing Amazon points to: `asin`, `title`, `url`,
+        `price`, `rating`, `ratings_count`, `availability`) and `related_products` (every ASIN in the
+        page''s related-products list; `title`, `image`, `price` and `rating` are filled for the cards
+        the page itself prints and null for the rest). `sponsored_products` holds the sponsored cards
+        when the page itself prints them, which most pages do not, so it is often empty. A list is empty
+        and an object null when the page has no such section. Where the listing has no plain description,
+        `product_description` is the description the page shows elsewhere (a book''s description too)
+        and `description_enhanced` is the brand''s A+ text that the page shows in its place. `product_information`
+        still holds the same rows under the page''s own labels. `product_photos` is this listing''s whole
+        gallery at full size, in the page''s order (it used to hold one image, or thumbnails); other variants''
+        images stay under `variation`. A page that comes back with no product on it is fetched again and,
+        failing that, answered as the unbilled 503 -- never as an empty record. Keys of `product_information`,
+        `tech_specs` and the other specification tables are trimmed: Amazon prints some rows twice, once
+        with a trailing space ("Package Dimensions "), and the copies are merged under the clean name;
+        when they differ the listing''s own value wins (the second copy of "ASIN" on a variant often names
+        the parent). `currency` is the symbol Amazon prints on the page ($, €, £, R$, AED); the ISO code
+        is `price_snapshot.currency`. `is_best_seller` and `badges.best_seller` are true only for the
+        listing''s own "#1 Best Seller" badge. `ranks` and `category_path` are empty when Amazon''s page
+        for the listing shows no Best Sellers Rank rows or breadcrumb; a listing with the badge then gets
+        one `ranks` entry read from the badge (rank 1 in the category the badge names), marked `source:
+        best_seller_badge`.'
       tags:
       - Amazon Data
       parameters:
@@ -207,7 +215,11 @@ paths:
                 data:
                   asin: B09DJLW458
                   product_title: Example Product
-                  product_price: $29.99
+                  product_price: '29.99'
+                  product_original_price: '35.99'
+                  basis_price: '35.99'
+                  basis_price_label: 'Typical price:'
+                  basis_price_type: WAS_PRICE
                   discount_percentage: 17
                   product_price_per_unit: $1.25/ounce
                   product_star_rating: '4.5'
@@ -477,11 +489,15 @@ paths:
         conditions returns the used offers themselves; `product_brand` is the brand line Amazon prints
         above some titles (fashion and many branded listings) and null on cards without one -- product_details
         has `brand_name` for every ASIN; `product_star_rating`, `product_price` and `product_original_price`
-        are decimal strings; a null field means Amazon did not show it. `is_prime` is true when the result
-        carries a Prime badge or its delivery line offers Prime delivery. `metadata.reachable_pages` says
-        how far `page` can go, from Amazon''s own page count for the list: a keyword search across all
-        departments ends after a few hundred results (amazon.com: 7 pages of 48, or 20 of 16), while the
-        same search with `category_id` (a browse node id, or a department from `available_filters.departments`,
+        are decimal strings; a null field means Amazon did not show it. `product_original_price` is whatever
+        price the card crosses out, and `basis_price_label` is Amazon''s wording for it ("List:", "Typical:",
+        "Was:"; null when the card prints none), with `basis_price_type` (LIST_PRICE, WAS_PRICE or null)
+        and `basis_price` as on product_details: call it a list price only when the type is LIST_PRICE,
+        otherwise use the label''s words, and with no label say "reference price". `is_prime` is true
+        when the result carries a Prime badge or its delivery line offers Prime delivery. `metadata.reachable_pages`
+        says how far `page` can go, from Amazon''s own page count for the list: a keyword search across
+        all departments ends after a few hundred results (amazon.com: 7 pages of 48, or 20 of 16), while
+        the same search with `category_id` (a browse node id, or a department from `available_filters.departments`,
         listed on page 1 of a search without category_id) is served up to 400 pages; when `metadata.total_pages`
         counts more, `pagination_note` says how to go deeper. With `seller_id`, pages past the seller
         filter''s end are read from the seller''s storefront, so they too go to the last listing. `metadata.next_page`
@@ -679,6 +695,10 @@ paths:
                   position: 1
                   product_title: Womens Capri V Sporty Flip Flop
                   product_price: '24.95'
+                  product_original_price: '39.99'
+                  basis_price: '39.99'
+                  basis_price_label: 'List:'
+                  basis_price_type: LIST_PRICE
                   product_minimum_offer_price: '22.49'
                   offers_count: 4
                   product_star_rating: '4.5'
@@ -971,7 +991,10 @@ paths:
         raw} in product_details'' shape, read from the row''s product_attributes (package dimensions first);
         outside amazon.com Amazon''s app prints centimetres under an inches label, so there dimension.unit
         is cm while raw keeps Amazon''s text. Prices are decimal strings as each source prints them ("179.0"
-        here, "179.00" on product_details): compare them as numbers.'
+        here, "179.00" on product_details): compare them as numbers. `basis_price` is the crossed-out
+        reference price and `basis_price_type` says what it is: call it a list price only when the type
+        is LIST_PRICE. `basis_price_label` is the Amazon app''s wording; outside amazon.com it can read
+        "List Price:" on a WAS_PRICE, so where the two disagree go by the type and say "reference price".'
       tags:
       - Amazon Data
       parameters:
@@ -2025,10 +2048,10 @@ paths:
         and sort_by=NEWEST to the last page of each, dedupe by asin. An empty storefront carries `note`:
         Amazon reports 0 products for a seller with no listings on that marketplace and for an id that
         is not a seller alike, so check it with seller_profile_batch (`_links.seller_profile`). Rows have
-        the search row shape: `offers_count` is null unless the card shows a count, and `product_brand`
-        is null on most storefront cards (Amazon prints no brand line there; product_details has `brand_name`).
-        Rows carry `position` (their place on this page, from 1) and metadata carries `next_page`, as
-        on search.'
+        the search row shape, `basis_price_label` and `basis_price_type` included: `offers_count` is null
+        unless the card shows a count, and `product_brand` is null on most storefront cards (Amazon prints
+        no brand line there; product_details has `brand_name`). Rows carry `position` (their place on
+        this page, from 1) and metadata carries `next_page`, as on search.'
       tags:
       - Amazon Data
       parameters:

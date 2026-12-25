@@ -1023,8 +1023,17 @@ def build_llms_full_txt(spec):
         "`_notes`. `raw` is `\"\"` and the numbers null when the listing "
         "shows none.",
         "",
-        "## Three things about Amazon's data that mislead",
+        "## Things about Amazon's data that mislead",
         "",
+        "- **A crossed-out price is not always a list price.** "
+        "`product_original_price` is whatever amount Amazon crosses out. "
+        "`basis_price_type` and `basis_price_label` say what it is, on "
+        "`/search` rows, `/v2/product-details` and `/product`. Write \"list "
+        "price\" only when the type is `LIST_PRICE`. Otherwise use Amazon's "
+        "words from the label (\"Typical price:\", \"Was:\"), and with no "
+        "label say \"reference price\". When all three `basis_price` fields "
+        "are null there is no reference price, even if "
+        "`product_original_price` repeats the current price.",
         "- **Reviews pool across the listing family, counts AND text.** Every "
         "colour of one shoe reports the same `product_num_ratings`, so it is "
         "not a per-variant figure. The same is true of the review bodies "
