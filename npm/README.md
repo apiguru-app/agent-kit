@@ -76,15 +76,16 @@ Drop the `env` block to run keyless.
 `https://mcp.apiguru.app/account` as a connector and sign in; calls bill your
 Apiguru account.
 
-## Paying for calls
+## After the free calls
 
-Without a key you get 3 free calls per 24 hours per machine. After that a tool
-call returns an x402 PaymentRequired result (USDC on Base, Polygon, Arbitrum or
-Avalanche). Either:
+Without a key you get 3 free calls per 24 hours per machine. After that:
 
 - set `APIGURU_API_KEY` from https://dash.apiguru.app so calls use your
-  account: free trial requests first, then your plan's rates, or
-- let an x402-capable MCP client pay it in-band: it resends the same tool call
+  account: a new account comes with free trial requests, used first, then your
+  plan's rates apply, or
+- without an account, a tool call returns an x402 PaymentRequired result (USDC
+  on Base, Polygon, Arbitrum or Avalanche). An x402-capable MCP client with
+  your own wallet pays it in-band: it resends the same tool call
   with the payment in `_meta["x402/payment"]`. An x402 HTTP client can also pay
   the REST gateway at `https://agent.apiguru.app/agent/v1/...` directly. The
   full guide is in `https://agent.apiguru.app/llms-full.txt`.

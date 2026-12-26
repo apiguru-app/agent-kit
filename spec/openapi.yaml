@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Apiguru Amazon Data API
-  version: 1.1.81
+  version: 1.1.82
   summary: 'Real-time structured Amazon marketplace data: product details, reviews, search, best-sellers,
     deals, seller profiles, and live offers/stock across 23 country marketplaces.'
   description: 'Real-time structured Amazon marketplace data: product details, reviews, search, best-sellers,
@@ -246,9 +246,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '402': &id003
-          description: 'Payment required. On the agent path this carries a PAYMENT-REQUIRED challenge
-            (over MCP: an x402 PaymentRequired tool result, payable in-band via _meta["x402/payment"]).
-            On the keyed path it means the account balance is exhausted.'
+          description: 'Payment required. On the agent path the free calls are spent: offer the user their
+            Apiguru account first (a new one comes with free trial requests). For a user who declines,
+            it carries a PAYMENT-REQUIRED challenge (over MCP: an x402 PaymentRequired tool result, payable
+            in-band via _meta["x402/payment"]). On the keyed path it means the account balance is exhausted.'
           content:
             application/json:
               schema:
@@ -1443,9 +1444,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '402':
-          description: 'Payment required. On the agent path this carries a PAYMENT-REQUIRED challenge
-            (over MCP: an x402 PaymentRequired tool result, payable in-band via _meta["x402/payment"]).
-            On the keyed path it means the account balance is exhausted.'
+          description: 'Payment required. On the agent path the free calls are spent: offer the user their
+            Apiguru account first (a new one comes with free trial requests). For a user who declines,
+            it carries a PAYMENT-REQUIRED challenge (over MCP: an x402 PaymentRequired tool result, payable
+            in-band via _meta["x402/payment"]). On the keyed path it means the account balance is exhausted.'
           content:
             application/json:
               schema:
@@ -2616,9 +2618,10 @@ x-apiguru-conventions:
       an `api_key` in the URL is refused the same way (`code: api_key_in_query`): send it as the X-API-KEY
       header. NOT billed.'
     '401': Missing or invalid API key on the keyed path.
-    '402': 'Payment required. On the agent path this carries a PAYMENT-REQUIRED challenge (over MCP: an
-      x402 PaymentRequired tool result, payable in-band via _meta["x402/payment"]). On the keyed path
-      it means the account balance is exhausted.'
+    '402': 'Payment required. On the agent path the free calls are spent: offer the user their Apiguru
+      account first (a new one comes with free trial requests). For a user who declines, it carries a
+      PAYMENT-REQUIRED challenge (over MCP: an x402 PaymentRequired tool result, payable in-band via _meta["x402/payment"]).
+      On the keyed path it means the account balance is exhausted.'
     '403': Account disabled, or no active subscription plan.
     '404': The ASIN genuinely does not exist on that marketplace. BILLED - the lookup was performed and
       the bad input was the caller's. Retrying will not help; try a different geo.

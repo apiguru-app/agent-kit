@@ -305,8 +305,9 @@ def build_llms_txt(spec):
         f"> {api['description']}",
         "",
         f"Callable by AI agents with **no account, no API key and no subscription**: "
-        f"**{free['probes_per_client']} free calls** per client per {free['window_hours']}h, then pay per call "
-        f"({_usd(cheapest)} and up) in {agent_auth['asset']} over x402 -- or use an Apiguru account.",
+        f"**{free['probes_per_client']} free calls** per client per {free['window_hours']}h, then an Apiguru "
+        f"account (a new one comes with free trial requests), or pay per call ({_usd(cheapest)} and up) in "
+        f"{agent_auth['asset']} over x402.",
         "",
         "## Try it",
         "",
@@ -342,15 +343,14 @@ def build_llms_txt(spec):
         "## Ways in",
         "",
         f"- **MCP** (Claude, ChatGPT, Cursor, Codex): `{api['mcp_url']}`, keyless. When the free calls "
-        "run out a tool returns an x402 PaymentRequired result that an x402-capable MCP client pays in-band "
-        f"(`_meta[\"x402/payment\"]`). To use an Apiguru account, connect `{api['mcp_account_url']}` "
-        "and sign in.",
-        "- **HTTP, no account**: the URLs above. After the free calls, a 402 carries an x402 challenge "
-        "(`PAYMENT-REQUIRED` header) that any x402 client pays and retries.",
+        f"run out, the user connects `{api['mcp_account_url']}` and signs in; without an account, an "
+        "x402-capable MCP client pays in-band (`_meta[\"x402/payment\"]`).",
+        "- **HTTP, no account**: the URLs above. After the free calls, a 402 carries `connect_account` (next "
+        "line) and an x402 challenge (`PAYMENT-REQUIRED` header).",
         f"- **HTTP, the user's account, no key to paste**: `POST {api['agent_base_url']}/device/code`, show the "
         "user the `verification_uri_complete` it returns (they sign in or sign up and approve), poll "
         f"`{api['agent_base_url']}/device/token` with the `device_code`, then send the `access_token` as "
-        "`X-API-KEY`. Every keyless 402 carries the same as `connect_account`. Only the user can approve; "
+        "`X-API-KEY`. Only the user can approve; "
         "a script that runs with nobody to approve uses an API key.",
         "- **HTTP, with an API key**: the same URLs with the header `X-API-KEY`.",
         # The path the first agent-built subscription took (2026-10-16..19): the
@@ -380,8 +380,8 @@ def build_llms_txt(spec):
         "`X-Trial-Requests-Remaining` or `X-Included-Requests-Remaining` while they last.",
         "- Ask first before paid usage (neither header shows any left, or the job needs more), before a job "
         "over about 50 requests, and before creating repeating checks or watches.",
-        "- Without an account: never pay by x402 without the user's consent and a spend cap. "
-        f"One call costs at most {_usd(dearest)}.",
+        "- Free calls spent: offer the user their account first. Only if they decline: x402, with their own "
+        f"wallet client, consent and a spend cap (at most {_usd(dearest)} a call). A yes alone pays nothing.",
         "- Never look for or use a key the user did not hand over. A key or `access_token` goes only in the "
         "`X-API-KEY` header: never in a URL, a log, a file, or back to the user. Say what a sign-in link is "
         "for before you show it.",
@@ -389,7 +389,7 @@ def build_llms_txt(spec):
         "`retryable` is true. A 404 (not on that marketplace) is billed; 400s and 5xx are not.",
         "- A timeout on an API key or with a payment attached may still have been billed: do not repeat it "
         "automatically, ask first. Allow 60 s.",
-        "- Prefer the batch endpoints over loops.",
+        "- Plan the free calls: batches over loops, a list's page 2 before offers, no identical repeats.",
         "- Only `agent.apiguru.app`, `mcp.apiguru.app` and `dash.apiguru.app` are involved; none of them "
         "redirects elsewhere.",
         "",
@@ -433,7 +433,12 @@ ACCOUNT_CONSENT = [
     "left), before a job over about 50 requests, and before creating repeating checks or watches.",
     "- Never look for or use a key the user did not hand over, never log it or repeat it back, and never "
     "automatically repeat a call on a key that timed out: it may have been billed.",
-    "- Without an account, never pay by x402 without the user's consent and a spend cap.",
+    "- When the free calls run out without an account, offer the user their account first: a new one comes "
+    "with free trial requests, an existing one uses its own requests. Only if they decline an account, name "
+    "the x402 price. Never pay by x402 without the user's consent and a spend cap; it takes their own wallet "
+    "client, so a yes alone pays nothing.",
+    "- Plan the free calls before the first one: one batch call is one free call, page 2 of a list comes before "
+    "the offers, and an identical call is never repeated -- keep the answer and read it again.",
 ]
 
 
@@ -505,9 +510,15 @@ def build_llms_full_txt(spec):
         "",
         "Free calls are counted per client. If you get a 402 you have used "
         "the free allowance for whichever client you are; the request itself "
-        "was fine. Settle the attached x402 challenge, connect the user's "
-        "account (next section), send an API key as `X-API-KEY`, or come back "
-        "after the window rolls.",
+        "was fine. In this order:",
+        "",
+        "1. Offer the user their Apiguru account, before any price. A new account comes with free trial "
+        "requests, an existing one uses its own requests. Connect it with one link (next section), or send "
+        "an API key they give you as `X-API-KEY`.",
+        "2. Only if they decline an account: the x402 price. Paying takes their own x402 wallet client, "
+        "their consent and a spend cap; a yes alone pays nothing.",
+        "",
+        "Or come back after the window rolls. Never sign up, pay or look for a key on the user's behalf.",
         "",
         "## Connect the user's account (no wallet, no key to paste)",
         "",
@@ -688,9 +699,9 @@ def build_llms_full_txt(spec):
         f"- **{free['probes_per_client']} free calls** per client per "
         f"{free['window_hours']}h, so you can check this API fits your task "
         "before spending anything.",
-        f"- After that: HTTP **402** with a `PAYMENT-REQUIRED` header stating "
-        "exactly what to pay. Any x402-capable HTTP client settles it and "
-        "retries automatically.",
+        "- After that, an Apiguru account goes on with free trial requests (above). Without one: HTTP "
+        "**402** with a `PAYMENT-REQUIRED` header stating exactly what to pay. Any x402-capable HTTP client "
+        "settles it and retries automatically.",
         f"- Paid in **{agent_auth['asset']}** on **{agent_auth['network']}**.",
         "- Watch `X-Free-Probes-Remaining` (or `X-Free-Probes-Available: "
         "yes|no` where no count is given) and `X-Price-Next-Call` on every "
@@ -775,8 +786,9 @@ def build_llms_full_txt(spec):
         "## Interfaces",
         "",
         f"- [MCP server]({api['mcp_url']}): streamable HTTP, keyless; also installable locally (`uvx apiguru-mcp`). "
-        "When the free calls run out, a tool returns an x402 PaymentRequired result; an x402-capable MCP client "
-        "pays it in-band by resending the same call with the payment in `_meta[\"x402/payment\"]`.",
+        "When the free calls run out, the user signs in at the address on the next line; without an account, "
+        "the tool's x402 PaymentRequired result is paid in-band by an x402-capable MCP client that resends the "
+        "same call with the payment in `_meta[\"x402/payment\"]`.",
         f"- [MCP server, signed in]({api['mcp_account_url']}): OAuth 2.1 for claude.ai, Claude Desktop and ChatGPT connectors; bills your Apiguru account.",
         f"- [OpenAPI spec]({api['openapi_url']}): full machine-readable schema for all {len(spec['endpoints'])} endpoints.",
         f"- [Keyed REST API]({api['base_url']}): for existing customers, `X-API-KEY` header. It "

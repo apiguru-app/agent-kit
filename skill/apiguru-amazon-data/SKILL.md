@@ -34,15 +34,28 @@ Nothing else in this skill sends data anywhere.
   `X-Free-Probes-Remaining` (or `X-Free-Probes-Available: yes|no` where no
   count is given) in the headers. Plan a task on the last reply, never on
   the number above.
+- **Plan the free calls before the first one.** One batch call is one free
+  call: `/stock` takes 10 ASINs, `/product` 20. If a top-N list needs page 2,
+  fetch page 2 before the offers. Save each answer to a file and read it
+  again from there; never repeat an identical call.
 - **This skill never pays.** `probe.py` stops at a 402 and tells you so. It
-  contains no wallet and no x402 client, and it will not set one up. There are
-  two ways past the free quota, and the user chooses:
-  1. an Apiguru API key, handed to the script by the user through `--api-key`
-     (an unechoed prompt), `--api-key-file PATH` or `--api-key-stdin` — uses
-     their account's requests, free trial requests first — or
-  2. their own x402-capable HTTP client with a funded wallet
-     (USDC on Base, Polygon, Arbitrum or Avalanche). How that works is documented for the user at
+  contains no wallet and no x402 client, and it will not set one up, so a
+  user's yes to a price cannot pay for anything here. When the free calls run
+  out, stop and offer the user, in this order:
+  1. **Their Apiguru account.** A new account comes with free trial requests;
+     an existing one uses its own requests. Show them the link in the answer's
+     `api_key_url`. They hand the key to the script through `--api-key`
+     (an unechoed prompt), `--api-key-file PATH` or `--api-key-stdin`.
+     The last free answer and the 402 also carry `connect_account`: how to get
+     a link the user approves, with no key to copy. `probe.py` has no command
+     for it, so offer it only if you can make those HTTPS calls yourself.
+  2. **Only if they decline an account:** paying per call with their own
+     x402-capable HTTP client and funded wallet (USDC on Base, Polygon,
+     Arbitrum or Avalanche). Quote a dollar price only at this point. How it
+     works is documented for the user at
      `https://agent.apiguru.app/llms-full.txt`, section "Paying".
+
+  Never sign up, pay or look for a key on the user's behalf.
 - **A key the user gave you for a task is consent** to use that account's free
   trial requests, or the requests included in its plan, for that task. Start
   without quoting dollars or asking for a limit.
@@ -74,8 +87,8 @@ Nothing else in this skill sends data anywhere.
 GET https://agent.apiguru.app/agent/v1/v2/product-details?asin=B09DJLW458&geo=US
 ```
 
-Two response headers say where you stand before a 402 arrives:
-`X-Free-Probes-Remaining` and `X-Price-Next-Call`.
+The response header `X-Free-Probes-Remaining` says where you stand before a
+402 arrives. (`X-Price-Next-Call` is the price without an account.)
 
 `https://agent.apiguru.app/.well-known/x402` lists every endpoint with prices
 and schemas, free and unmetered. Check it before planning a job.
@@ -245,8 +258,9 @@ null on other rows.
   answer more slowly; allow 60s before giving up.
 - **`400`** — your input was wrong (bad ASIN format, unknown geo, missing
   required parameter). Not billed. Fix the input; do not retry unchanged.
-- **`402`** — free probes spent. **Stop and ask the user** (see "Costs and
-  consent"). Do not retry, do not look for a key, do not attempt payment.
+- **`402`** — free probes spent. **Stop and offer the user their Apiguru
+  account**, not a price (see "Costs and consent"). Do not retry, do not look
+  for a key, do not attempt payment.
 
 So: **retry `429`, `500`, `502`, `503`, `504` and keyless timeouts (unless the
 body says `retryable: false`); never retry `400`, `402`, `404` or `413`, and
@@ -307,7 +321,7 @@ it local, make it a controlled deployment step rather than a fetch on every
 launch:
 
 ```bash
-python -m venv ~/.venvs/apiguru && ~/.venvs/apiguru/bin/pip install "apiguru-mcp==1.1.81"
+python -m venv ~/.venvs/apiguru && ~/.venvs/apiguru/bin/pip install "apiguru-mcp==1.1.82"
 # then point the client at the binary you just reviewed and installed:
 #   "command": "/home/you/.venvs/apiguru/bin/apiguru-mcp"
 ```
@@ -324,10 +338,10 @@ from a compromised publisher account or registry.
 
 ```json
 { "mcpServers": { "apiguru": { "command": "uvx",
-  "args": ["apiguru-mcp==1.1.81"] } } }
+  "args": ["apiguru-mcp==1.1.82"] } } }
 ```
 
-or, with Node instead of Python, `"command": "npx", "args": ["apiguru-mcp@1.1.81"]`.
+or, with Node instead of Python, `"command": "npx", "args": ["apiguru-mcp@1.1.82"]`.
 
 Whichever you choose:
 
@@ -349,9 +363,10 @@ Whichever you choose:
   (`mcp/apiguru`, Docker's MCP catalogue).
 
 The MCP tools do the same thing as `probe.py` and follow the same rules — they
-never pay on their own. A 402 comes back as an x402 PaymentRequired result: the
-user decides, and only an x402-capable MCP client they set up (with a spend cap)
-can pay it. Their advantage is that they validate ASINs and geos before spending a
+never pay on their own. When the free calls run out, the user signs in at the
+`/account` address above. Only if they decline an account: the 402 is an x402
+PaymentRequired result that an x402-capable MCP client they set up (with a
+spend cap) can pay. Their advantage is that they validate ASINs and geos before spending a
 probe.
 
 ## Telling us what is broken

@@ -94,7 +94,7 @@ GITHUB_ISSUES = "https://github.com/apiguru-app/agent-kit/issues"
 # Kept in step with the kit's release by spec/generate.py. It goes into the
 # User-Agent and into every feedback entry, so a report can be read against
 # the skill text that produced it.
-SKILL_VERSION = "1.1.81"
+SKILL_VERSION = "1.1.82"
 USER_AGENT = f"apiguru-skill-probe/{SKILL_VERSION}"
 
 # command -> path. Mirrors the endpoint list; see references/endpoints.md.
@@ -685,13 +685,16 @@ def explain(status: int, headers: dict, keyed: bool = False) -> None:
     # yes/no rather than a count.
     left = header(headers, "X-Free-Probes-Remaining")
     available = header(headers, "X-Free-Probes-Available")
-    note = header(headers, "X-Price-Next-Call") or ""
     if left is not None:
-        print(f"  free probes remaining: {left}"
-              + (f" (next call would cost {note})" if note else ""), file=sys.stderr)
+        print(f"  free probes remaining: {left}", file=sys.stderr)
     elif available is not None:
-        print(f"  free probes available: {available}"
-              + (f" (a paid call would cost {note})" if note else ""), file=sys.stderr)
+        print(f"  free probes available: {available}", file=sys.stderr)
+    if status < 400 and (left == "0" or available == "no"):
+        # No price here: an agent that read one first asked its user to
+        # approve dollars this script cannot pay (2026-12-26).
+        print("  That was the last one for now. For more calls, offer the user their Apiguru account "
+              "(a new one comes with free trial requests); see SKILL.md, \"Costs and consent\".",
+              file=sys.stderr)
 
     if keyed:
         # What decides whether to ask the user before the next call.
@@ -708,10 +711,12 @@ def explain(status: int, headers: dict, keyed: bool = False) -> None:
             "call may have been billed and is not retried; see the body."),
         402: (
             "Payment required: the free probes for this machine are spent. "
-            "This script does not pay. Stop and ask the user how to proceed: "
-            "they can provide an Apiguru API key (--api-key, bills their account) "
-            "or, if they explicitly want pay-per-call, run their own x402 client "
-            "with a spend cap. Do not set either up on your own."
+            "Stop and offer the user their Apiguru account, before any price: a new account "
+            "comes with free trial requests, an existing one uses its own requests. The link is "
+            "`api_key_url` in the answer; they give this script the key (--api-key, "
+            "--api-key-file or --api-key-stdin). Only if they decline an account: pay-per-call "
+            "with their own x402 client, wallet and spend cap. This script cannot pay, so a yes "
+            "to a price changes nothing. Do not set either up on your own."
         ),
         404: "Not found. BILLED on the keyed path: the ASIN is absent from this marketplace; try another geo.",
         400: "Bad input, not billed. ASINs must be 10 UPPERCASE alphanumeric chars.",

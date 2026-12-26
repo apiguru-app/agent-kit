@@ -461,18 +461,18 @@ def _payment_required(document: dict[str, Any], *, paying: bool,
             f"for one call only. Without a wallet, ask the user to connect {OAUTH_URL} and sign in."
         )
     else:
-        doc["error"] = (
-            "Payment required: the free calls for this caller are spent"
-            + (f"; this call costs {price}." if price else ".")
-        )
+        # The account first, the price last (2026-12-26: an agent that read
+        # the price first asked its user to approve dollars it could not pay).
+        doc["error"] = "Payment required: the free calls for this caller are spent."
         doc["next_step"] = (
-            "The request itself was valid. Continue in one of three ways, then repeat this same "
-            "tool call with the same arguments: (1) an x402-capable MCP client pays one of "
-            "`accepts` (USDC) and resends the call with the payment in "
-            f"params._meta[\"x402/payment\"]; (2) without a wallet, ask the user to connect {OAUTH_URL} "
-            "and sign in -- same tools, billed to their Apiguru account; (3) send an Apiguru API key "
-            f"(free trial calls; no account yet: {SIGNUP_URL} ) as the X-API-KEY header on this MCP "
-            "connection, or APIGURU_API_KEY for a local install."
+            "The request itself was valid. Offer the user their account, before any price: a new Apiguru "
+            "account comes with free trial requests, an existing one uses its own requests. They connect "
+            f"{OAUTH_URL} and sign in, or give you an API key (no account yet: {SIGNUP_URL} ) for the "
+            "X-API-KEY header on this MCP connection, or APIGURU_API_KEY for a local install. Then repeat "
+            "this same tool call with the same arguments. Only if they decline an account: this call costs "
+            f"{price or 'the amount in `accepts`'} over x402. An x402-capable MCP client with their own "
+            "wallet, their consent and a spend cap pays one of `accepts` (USDC) and resends the call with "
+            "the payment in params._meta[\"x402/payment\"]. A yes alone pays nothing."
         )
         if free_left is not None:
             doc["free_probes_remaining"] = free_left

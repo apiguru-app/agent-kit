@@ -129,10 +129,10 @@ Rules that save money and failed calls:
 - Errors are JSON with http_status, billed, retryable and next_step.
   Retry only when retryable is true. A 404 IS billed; a 503 is not.
 - Prefer batch tools over loops: fewer calls, cheaper per item.
-- When the free calls run out, a tool returns an x402 PaymentRequired
-  result; an x402-capable client pays it and resends the call with the
-  payment in `_meta["x402/payment"]`. Without a wallet, ask the user to
-  connect https://mcp.apiguru.app/account and sign in, then repeat it.
+- When the free calls run out, ask the user to connect
+  https://mcp.apiguru.app/account and sign in (a new account has free
+  trial requests), then repeat the call. Only if they decline: their
+  x402-capable client can pay the result via `_meta["x402/payment"]`.
 - Identical calls within minutes come from a cache (`_cache`), free.
 - On an account, `_usage` shows the trial and plan requests left. Use
   those without asking; ask before paid usage.

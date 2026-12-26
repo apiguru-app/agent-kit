@@ -40,7 +40,12 @@ Copy one, change the value at the end, fetch it. Every one of these is a complet
 
 ## When free calls run out
 
-Free calls are counted per client. If you get a 402 you have used the free allowance for whichever client you are; the request itself was fine. Settle the attached x402 challenge, connect the user's account (next section), send an API key as `X-API-KEY`, or come back after the window rolls.
+Free calls are counted per client. If you get a 402 you have used the free allowance for whichever client you are; the request itself was fine. In this order:
+
+1. Offer the user their Apiguru account, before any price. A new account comes with free trial requests, an existing one uses its own requests. Connect it with one link (next section), or send an API key they give you as `X-API-KEY`.
+2. Only if they decline an account: the x402 price. Paying takes their own x402 wallet client, their consent and a spend cap; a yes alone pays nothing.
+
+Or come back after the window rolls. Never sign up, pay or look for a key on the user's behalf.
 
 ## Connect the user's account (no wallet, no key to paste)
 
@@ -117,7 +122,8 @@ A key is 401 if it is wrong and 402 if the account is out of credit; neither is 
 - Trial requests are used first. Count in requests, not dollars. Each answer on a key carries `X-Trial-Requests-Remaining` or `X-Included-Requests-Remaining` while they last; over MCP, `_usage` in the answer has the same counts.
 - Ask the user first before paid usage (no trial or plan requests left, or the job needs more than is left), before a job over about 50 requests, and before creating repeating checks or watches.
 - Never look for or use a key the user did not hand over, never log it or repeat it back, and never automatically repeat a call on a key that timed out: it may have been billed.
-- Without an account, never pay by x402 without the user's consent and a spend cap.
+- When the free calls run out without an account, offer the user their account first: a new one comes with free trial requests, an existing one uses its own requests. Only if they decline an account, name the x402 price. Never pay by x402 without the user's consent and a spend cap; it takes their own wallet client, so a yes alone pays nothing.
+- Plan the free calls before the first one: one batch call is one free call, page 2 of a list comes before the offers, and an identical call is never repeated -- keep the answer and read it again.
 
 **What a call costs on a key.** The account is billed in requests at its plan's rate (https://dash.apiguru.app/pricing), not at the x402 dollar prices, which are for calls without an account:
 
@@ -142,7 +148,7 @@ Every answer on a key says what it cost and what is left, in headers: `X-Billed-
 ## What it costs without an account, and how you pay
 
 - **3 free calls** per client per 24h, so you can check this API fits your task before spending anything.
-- After that: HTTP **402** with a `PAYMENT-REQUIRED` header stating exactly what to pay. Any x402-capable HTTP client settles it and retries automatically.
+- After that, an Apiguru account goes on with free trial requests (above). Without one: HTTP **402** with a `PAYMENT-REQUIRED` header stating exactly what to pay. Any x402-capable HTTP client settles it and retries automatically.
 - Paid in **USDC (native USDC on each network; on Base 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913)** on **Base mainnet (eip155:8453); also Polygon (eip155:137), Arbitrum (eip155:42161) and Avalanche (eip155:43114)**.
 - Watch `X-Free-Probes-Remaining` (or `X-Free-Probes-Available: yes|no` where no count is given) and `X-Price-Next-Call` on every response to know where you stand before you get a 402.
 
@@ -201,7 +207,7 @@ Use these to plan a job at zero cost before committing to a paid call:
 
 ## Interfaces
 
-- [MCP server](https://mcp.apiguru.app/mcp): streamable HTTP, keyless; also installable locally (`uvx apiguru-mcp`). When the free calls run out, a tool returns an x402 PaymentRequired result; an x402-capable MCP client pays it in-band by resending the same call with the payment in `_meta["x402/payment"]`.
+- [MCP server](https://mcp.apiguru.app/mcp): streamable HTTP, keyless; also installable locally (`uvx apiguru-mcp`). When the free calls run out, the user signs in at the address on the next line; without an account, the tool's x402 PaymentRequired result is paid in-band by an x402-capable MCP client that resends the same call with the payment in `_meta["x402/payment"]`.
 - [MCP server, signed in](https://mcp.apiguru.app/account): OAuth 2.1 for claude.ai, Claude Desktop and ChatGPT connectors; bills your Apiguru account.
 - [OpenAPI spec](https://dash.apiguru.app/openapi.json): full machine-readable schema for all 15 endpoints.
 - [Keyed REST API](https://dash.apiguru.app/api/v1): for existing customers, `X-API-KEY` header. It returns full answers and ignores `limit`, `compact` and `fields`; send the same key to https://agent.apiguru.app/agent/v1 for those.
@@ -333,7 +339,7 @@ These matter for cost control — some errors bill and some do not:
 
 - **400** — Bad input (bad ASIN format, unknown geo, missing required param), or a page past the last one Amazon serves for a list (`code: page_out_of_range`, with `reachable_pages`). On agent.apiguru.app an `api_key` in the URL is refused the same way (`code: api_key_in_query`): send it as the X-API-KEY header. NOT billed.
 - **401** — Missing or invalid API key on the keyed path.
-- **402** — Payment required. On the agent path this carries a PAYMENT-REQUIRED challenge (over MCP: an x402 PaymentRequired tool result, payable in-band via _meta["x402/payment"]). On the keyed path it means the account balance is exhausted.
+- **402** — Payment required. On the agent path the free calls are spent: offer the user their Apiguru account first (a new one comes with free trial requests). For a user who declines, it carries a PAYMENT-REQUIRED challenge (over MCP: an x402 PaymentRequired tool result, payable in-band via _meta["x402/payment"]). On the keyed path it means the account balance is exhausted.
 - **403** — Account disabled, or no active subscription plan.
 - **404** — The ASIN genuinely does not exist on that marketplace. BILLED - the lookup was performed and the bad input was the caller's. Retrying will not help; try a different geo.
 - **413** — Too many items in a batch request.

@@ -38,7 +38,8 @@ no best-seller ranks, category path or merchant id: for those, call
 - Trial requests are used first. Count in requests, not dollars. Each answer on a key carries `X-Trial-Requests-Remaining` or `X-Included-Requests-Remaining` while they last; over MCP, `_usage` in the answer has the same counts.
 - Ask the user first before paid usage (no trial or plan requests left, or the job needs more than is left), before a job over about 50 requests, and before creating repeating checks or watches.
 - Never look for or use a key the user did not hand over, never log it or repeat it back, and never automatically repeat a call on a key that timed out: it may have been billed.
-- Without an account, never pay by x402 without the user's consent and a spend cap.
+- When the free calls run out without an account, offer the user their account first: a new one comes with free trial requests, an existing one uses its own requests. Only if they decline an account, name the x402 price. Never pay by x402 without the user's consent and a spend cap; it takes their own wallet client, so a yes alone pays nothing.
+- Plan the free calls before the first one: one batch call is one free call, page 2 of a list comes before the offers, and an identical call is never repeated -- keep the answer and read it again.
 
 ## What each status means, and whether it costs money
 
@@ -46,7 +47,7 @@ no best-seller ranks, category path or merchant id: for those, call
 |---|---|---|
 | `400` | no | Bad input (bad ASIN format, unknown geo, missing required param), or a page past the last one Amazon serves for a list (`code: page_out_of_range`, with `reachable_pages`). On agent.apiguru.app an `api_key` in the URL is refused the same way (`code: api_key_in_query`): send it as the X-API-KEY header. NOT billed. |
 | `401` | - | Missing or invalid API key on the keyed path. |
-| `402` | - | Payment required. On the agent path this carries a PAYMENT-REQUIRED challenge (over MCP: an x402 PaymentRequired tool result, payable in-band via _meta["x402/payment"]). On the keyed path it means the account balance is exhausted. |
+| `402` | - | Payment required. On the agent path the free calls are spent: offer the user their Apiguru account first (a new one comes with free trial requests). For a user who declines, it carries a PAYMENT-REQUIRED challenge (over MCP: an x402 PaymentRequired tool result, payable in-band via _meta["x402/payment"]). On the keyed path it means the account balance is exhausted. |
 | `403` | - | Account disabled, or no active subscription plan. |
 | `404` | **yes** | The ASIN genuinely does not exist on that marketplace. BILLED - the lookup was performed and the bad input was the caller's. Retrying will not help; try a different geo. |
 | `413` | - | Too many items in a batch request. |
